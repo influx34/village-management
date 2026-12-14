@@ -1,0 +1,55 @@
+plugins {
+    id 'dev.architectury.loom' version '1.3.385'
+}
+
+group = 'tr.belediye'
+def target = providers.gradleProperty('mc').getOrElse('1.18.2')
+def forgeVersions = ['1.18.2':'40.3.12','1.18.1':'39.1.2','1.18':'38.0.17','1.17.1':'37.1.1']
+if (!forgeVersions.containsKey(target)) throw new GradleException("Unsupported Forge target: $target")
+def forgeVersion = forgeVersions[target]
+def major = forgeVersion.tokenize('.')[0] as int
+def parentSources = file('../../src/main')
+def metadata = new groovy.json.JsonSlurper().parse(new File(parentSources, 'resources/fabric.mod.json'))
+version = metadata.version + '-beta.1'
+base.archivesName = "belediye-forge-$target"
+layout.buildDirectory.set(file("build/$target"))
+apply from: '../economy/quotes.gradle'
+useMerchantQuotes(target)
+apply from: '../forge-pre120/vanilla.gradle'
+apply from: '../fabric-pre120/pre119.gradle'
+if (target != '1.18.2') apply from: '../fabric-pre120/pre1182.gradle'
+if (target == '1.17.1') apply from: '../fabric-pre120/pre118.gradle'
+
+repositories {
+    exclusiveContent {
+        forRepository { maven { url 'https://repo.maven.apache.org/maven2' } }
+        filter { includeGroup 'org.lwjgl' }
+    }
+    mavenCentral()
+    maven { url 'https://maven.minecraftforge.net/' }
+}
+loom {
+    silentMojangMappingsLicense()
+    mixin { defaultRefmapName = 'belediye.refmap.json' }
+    forge {
+        mixinConfig 'belediye.mixins.json'
+    }
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:$target"
+    mappings loom.officialMojangMappings()
+    forge "net.minecraftforge:forge:$target-$forgeVersion"
+}
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 17
+    options.compilerArgs += ['-Xmaxerrs','250']
+}
+jar {
+    manifest { attributes 'MixinConfigs': 'belediye.mixins.json' }
+}
+
+ext.loaderVersion=forgeVersion
+ext.loaderMajor=major
+apply from: 'shared.gradle'

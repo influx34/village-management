@@ -1,0 +1,218 @@
+def target=providers.gradleProperty('mc').getOrElse('1.18.2')
+def before118=target=='1.17.1'
+def before1182=target!='1.18.2'
+def parentSources=file('../../src/main')
+def major=project.ext.loaderMajor
+def forgeVersion=project.ext.loaderVersion
+// Share one source of truth with Fabric. Only binding code is replaced, never game logic.
+// Fail loudly if the Fabric entry points change, rather than shipping a partial port.
+def shared = layout.buildDirectory.dir('generated/common')
+def prepareCommon = tasks.register('prepareCommon') {
+    inputs.file(project.buildFile)
+    inputs.file('shared.gradle')
+    inputs.file('../forge-pre120/vanilla.gradle')
+    inputs.file('../fabric-pre120/pre119.gradle')
+    if(before1182) inputs.file('../fabric-pre120/pre1182.gradle')
+    if(before118) inputs.file('../fabric-pre120/pre118.gradle')
+    inputs.dir file('src/main/java')
+    inputs.property 'target', target
+    inputs.dir parentSources
+    inputs.dir file('../forge-legacy/src/main/java')
+    inputs.dir file('../fabric-pre120/src')
+    inputs.property 'portVersion', version
+    outputs.dir shared
+    doLast {
+        def output = shared.get().asFile
+        project.sync {
+            from('src/main/java') { into 'java' }
+            from('../forge-legacy/src/main/java') {
+                exclude '**/ForgeBootstrap.java'
+                into 'java'
+                filesMatching('tr/belediye/**/*.java') {
+                    filter { line ->
+                        line.replace('.serverLevel()', '.getLevel()')
+                            .replace('player.connection.isAcceptingMessages()', 'player.connection.connection.isConnected()')
+                            .replace('removeAll(Collection<Button>', 'removeAll(Collection<? extends Button>')
+                    }
+                }
+            }
+            from('../fabric-pre120/src/main/java') {
+                into 'java'
+                if (before118) filesMatching('tr/belediye/LoadedBlocks.java') { filter { line -> line.replace('.hasOnlyAir()', '.isEmpty()') } }
+            }
+            if (before1182) from('../fabric-pre120/src/pre1182/java') { into 'java' }
+            from('../fabric-pre120/src/pre194/java') {
+                into 'java'
+                exclude '**/FakePlayer.java'
+                filesMatching('tr/belediye/platform/OldInteractions.java') {
+                    filter { line -> line.contains('box.playRecord();') ? null : line }
+                }
+            }
+            from('../fabric-pre120/src/pre193/java') {
+                into 'java'
+                if (before118) filesMatching('tr/belediye/client/ClassicButton.java') {
+                    filter { line -> line.replace('isHoveredOrFocused()', '(isHovered() || isFocused())') }
+                }
+            }
+            from(new File(parentSources, 'resources')) {
+                into 'resources'
+                exclude 'fabric.mod.json'
+            }
+            from(new File(parentSources, 'java')) { spec ->
+                into 'java'
+                filteringCharset = 'UTF-8'
+                vanillaSourceRules(spec,'1.19')
+                project.adaptBefore119(spec)
+                if(before1182) project.adaptBefore1182(spec)
+                if(before118) project.adaptBefore118(spec,target)
+            }
+            into output
+        }
+        def adapt = { String text, String start, String after, String replacement ->
+            int left = text.indexOf(start), right = text.indexOf(after, left)
+            if (left < 0 || right < 0 || text.indexOf(start, left+1)>=0)
+                throw new GradleException("Shared loader binding changed: "+start)
+            text.substring(0,left) + replacement + text.substring(right)
+        }
+        fileTree(new File(output, 'java')).matching { include '**/*.java' }.each { f ->
+            String s = f.getText('UTF-8').replace('\r\n','\n')
+            if (f.name == 'ForgeClientHooks.java') {
+                s=s.replace('ClientPlayerNetworkEvent.LoggingOut', 'ClientPlayerNetworkEvent.LoggedOutEvent')
+                   .replace('ScreenEvent.Init.Post', 'ScreenEvent.InitScreenEvent.Post')
+                   .replace('ScreenEvent.Closing event', 'net.minecraftforge.client.event.ScreenOpenEvent event')
+                   .replace('Screens.chest.getScreen() == event.getScreen()', 'Screens.chest.getScreen() != event.getScreen()')
+                if (before118) s=s.replace('ScreenEvent.InitScreenEvent.Post', 'GuiScreenEvent.InitGuiEvent.Post')
+                    .replace('event.ScreenEvent;', 'event.GuiScreenEvent;')
+                    .replace('event.ScreenOpenEvent event', 'event.GuiOpenEvent event')
+                    .replace('.getScreen()', '.getGui()')
+                    .replace('event.getConnection()', 'event.getNetworkManager()')
+                    .replace('init.addListener(button)', 'init.addWidget(button)')
+                    .replace('init::removeListener', 'init::removeWidget')
+                f.setText(s,'UTF-8')
+                return
+            }
+            if (f.name == 'ForgeEvents.java') {
+                s=s.replace('net.minecraftforge.event.level.', 'net.minecraftforge.event.world.')
+                   .replace('LevelEvent', 'WorldEvent')
+                   .replace('TickEvent.LevelTickEvent', 'TickEvent.WorldTickEvent')
+                   .replace('event.level instanceof ServerLevel', 'event.world instanceof ServerLevel')
+                   .replace('event.getLevel()', 'event.getWorld()')
+                   .replace('event.getEntity() instanceof ServerPlayer', 'event.getPlayer() instanceof ServerPlayer')
+                   .replace('cb.interact(event.getEntity(),', 'cb.interact(event.getPlayer(),')
+                   .replace('for (var cb : ServerTickEvents.END_SERVER_TICK.listeners) cb.accept(event.getServer());', '''var server=net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
+            if (server != null) for (var cb : ServerTickEvents.END_SERVER_TICK.listeners) cb.accept(server);''')
+                if (before118) s=s.replace('net.minecraftforge.server.ServerLifecycleHooks', 'net.minecraftforge.fmllegacy.server.ServerLifecycleHooks')
+                    .replace('net.minecraftforge.event.server.', 'net.minecraftforge.fmlserverevents.')
+                    .replace('ServerStartingEvent','FMLServerStartingEvent')
+                    .replace('ServerStoppedEvent','FMLServerStoppedEvent')
+                f.setText(s,'UTF-8')
+                return
+            }
+            if (f.name == 'ForgeNetwork.java') {
+                // Older channels dispatch consumers on the IO thread. Only schedule the
+                // detached frame, then acknowledge it immediately on the network thread.
+                s=s.replace('.consumerMainThread((packet, context) -> {', '''.consumer((packet, context) -> {
+                    var event=context.get();
+                    event.enqueueWork(() -> {''')
+                   .replace('context.get().getSender()', 'event.getSender()')
+                   .replace('context.get().getNetworkManager()', 'event.getNetworkManager()')
+                   .replace('                }).add();', '''                    });
+                    event.setPacketHandled(true);
+                }).add();''')
+                if (before118) s=s.replace('net.minecraftforge.network.', 'net.minecraftforge.fmllegacy.network.')
+                f.setText(s,'UTF-8')
+                return
+            }
+            // Forge replaces the vanilla Container parameter with HopperBlockEntity.
+            // The new method retains its literal name even in the production SRG jar.
+            if (f.name == 'DepotHopperMixin.java') {
+                s = s.replace('@Inject(method="ejectItems",','@Inject(method="ejectItems",remap=false,')
+                     .replace('BlockState state,Container hopper,','BlockState state,HopperBlockEntity hopper,')
+                f.setText(s, 'UTF-8')
+                return
+            }
+            if (!s.contains('net.fabricmc.')) return
+            if (f.name == 'Belediye.java') {
+                s = s.replace('import net.fabricmc.api.ModInitializer;\n','')
+                     .replace('import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents;\n','')
+                     .replace('class Belediye implements ModInitializer', 'class Belediye')
+                     .replace('static final CoinItem COIN = new CoinItem();','static CoinItem COIN;')
+                     .replace('static final ManagementDesk DESK = new ManagementDesk();','static ManagementDesk DESK;')
+                     .replace('static final TreasuryChest TREASURY = new TreasuryChest();','static TreasuryChest TREASURY;')
+                s = adapt(s, '    @Override\n    public void onInitialize()', '        LaborService.register();',
+                        '    public static void registerGameplay() {\n')
+                s = adapt(s, '        var deskId = id("yonetim_masasi");', '        ServerPlayNetworking.registerGlobalReceiver', '')
+            }
+            if (f.name == 'PersonalDepots.java') {
+                s = s.replaceAll('(?m)^import net[.]fabricmc[.]fabric[.]api[.]transfer[.].*;\n','')
+                s = adapt(s,'        ItemStorage.SIDED.registerForBlockEntities','        ServerTickEvents.END_SERVER_TICK.register','')
+            }
+            if (f.name == 'PenInteraction.java') {
+                s = s.replace('import net.fabricmc.fabric.api.event.player.UseEntityCallback;\n','')
+                s = adapt(s, '            // Fabric invokes this callback','            if(action==InteractionResult.PASS && onPass',
+                        '            InteractionResult action=actor.interactOn(animal,InteractionHand.MAIN_HAND);\n')
+            }
+            s = s.replace('net.fabricmc.fabric.api.entity.FakePlayer;', 'net.minecraftforge.common.util.FakePlayer;')
+                      .replace('FakePlayer.get(', 'net.minecraftforge.common.util.FakePlayerFactory.get(')
+            def aliases=[
+                ForgeClientHooks: ['ClientModInitializer','ClientTickEvents','ClientPlayConnectionEvents','ScreenEvents','Screens'],
+                ForgeNetwork: ['ServerPlayNetworking','ClientPlayNetworking','PacketByteBufs'],
+                ForgeEvents: ['ServerChunkEvents','ServerEntityEvents','ServerTickEvents','ServerLifecycleEvents','ServerWorldEvents',
+                              'ServerPlayConnectionEvents','UseBlockCallback','PlayerBlockBreakEvents']
+            ]
+            aliases.each { owner,names ->
+                names.each { name ->
+                    s = s.replaceAll('net[.]fabricmc[.](?:[a-z0-9_]+[.])*'+name+'\\b','tr.belediye.platform.'+owner+'.'+name)
+                }
+            }
+            if (s.contains('net.fabricmc.')) throw new GradleException("Unmapped loader reference in "+f.name)
+            f.setText(s, 'UTF-8')
+        }
+        def mixinFile = new File(output, 'resources/belediye.mixins.json')
+        def config = new groovy.json.JsonSlurper().parse(mixinFile)
+        config.minVersion = '0.8'
+        config.mixins.add('ForgeDepotCapabilityMixin')
+        config.mixins.removeAll(['CarryDataMixin', 'CarryPlacementMixin'])
+        config.client.remove('JadeVillagerProfessionMixin')
+        mixinFile.setText(groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(config)), 'UTF-8')
+    }
+}
+sourceSets.main.java.setSrcDirs([shared.map { it.dir('java') }])
+sourceSets.main.resources.srcDir('../forge-legacy/src/main/resources')
+sourceSets.main.resources.srcDir(shared.map { it.dir('resources') })
+compileJava.dependsOn prepareCommon
+processResources {
+    dependsOn prepareCommon
+    inputs.property 'portVersion', version
+    inputs.property 'target', target
+    filesMatching('META-INF/mods.toml') {
+        expand(portVersion: project.version, target: target, major: major, nextMajor: major+1, loader: forgeVersion)
+    }
+    filesMatching('pack.mcmeta') { expand(target: target, format: before118 ? 7 : 8) }
+}
+tasks.matching { it.name == 'sourcesJar' }.configureEach { dependsOn prepareCommon }
+
+tasks.named('remapJar') {
+    inputs.property 'target', target
+    doLast {
+        new java.util.zip.ZipFile(archiveFile.get().asFile).withCloseable { jar ->
+            def get = { String path ->
+                def entry = jar.getEntry(path)
+                if (entry == null) throw new GradleException("Missing: $path")
+                jar.getInputStream(entry).withCloseable { it.bytes }
+            }
+            def meta = new String(get('META-INF/mods.toml'), 'UTF-8')
+            if (!meta.contains('versionRange="[' + target + ']"') || !meta.contains('version="' + version + '"'))
+                throw new GradleException("Metadata mismatch: $target")
+            if (!java.util.Arrays.equals(file("../economy/heat/${target}.tsv").bytes, get('belediye/furnace.tsv')) ||
+                !java.util.Arrays.equals(file("../economy/catalogs/${target}.properties").bytes, get('belediye/version-prices.properties')) ||
+                !java.util.Arrays.equals(file("../economy/rules/${target}.tsv").bytes, get('belediye/production-costs.tsv')))
+                throw new GradleException("Economy mismatch: $target")
+            get('tr/belediye/core/VersionPrices.class')
+            get('belediye.refmap.json')
+            def mixins = new groovy.json.JsonSlurper().parse(get('belediye.mixins.json'))
+            ['mixins','client'].each { type -> mixins[type].each { name -> get("tr/belediye/mixin/${name}.class") } }
+            ['madeni_para','yonetim_masasi'].each { item -> get("data/belediye/recipes/${item}.json") }
+        }
+    }
+}
