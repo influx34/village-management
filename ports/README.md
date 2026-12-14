@@ -50,4 +50,6 @@ The [Forge adapter for Minecraft 1.17.1 and 1.18.x](forge-pre119/README.md) uses
 
 The [Forge 1.20.6](forge-components/README.md) and [NeoForge 1.21 and 1.21.1](neo-121/README.md) adapters use Java 21 and Gradle 8.7. Follow each module's instructions for the game libraries. Only the mod JAR belongs in the mods directory.
 
+For [Forge 1.21 and 1.21.1](forge-121/README.md), [Forge 1.21.3 and 1.21.4](forge-1213/README.md) and [NeoForge 1.21.2 through 1.21.4](neo-1212/README.md), use Java 21 and Gradle 8.7. Starting with 1.21.2, villager outfits and work animations use the new render state. Select a file built for your exact Minecraft version and loader.
+
 These builds include the village professions, municipal desk, currency and trading systems. They omit the optional Jade and Carry On integrations. The dedicated server checks leave client rendering, real multiplayer sessions and third-party mod compatibility to be tested separately.
