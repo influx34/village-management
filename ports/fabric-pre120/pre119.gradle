@@ -1,0 +1,96 @@
+// Transform common source after the 1.19.x adaptations. Vanilla 1.18 uses java.util.Random
+// and the concrete text component classes. The original source tree remains unchanged.
+ext.adaptBefore119 = { CopySpec source ->
+    source.filesMatching('tr/belediye/**/*.java') {
+        filter { line ->
+            if (line == 'import net.minecraft.util.RandomSource;') return 'import java.util.Random;'
+            line.replace('net.minecraft.util.RandomSource', 'java.util.Random')
+                .replace('Lnet/minecraft/util/RandomSource;', 'Ljava/util/Random;')
+                .replace('RandomSource.create(', 'new Random(')
+                .replace('RandomSource ', 'Random ')
+                .replace('Component.literal(', 'new net.minecraft.network.chat.TextComponent(')
+                .replace('Component.empty()', 'new net.minecraft.network.chat.TextComponent("")')
+                .replace('Component.translatable(', 'new net.minecraft.network.chat.TranslatableComponent(')
+                .replaceAll(/\.sendSystemMessage\((.*)\);/) { _, arg -> '.sendMessage('+arg+', net.minecraft.Util.NIL_UUID);' }
+        }
+    }
+    source.filesMatching('tr/belediye/mixin/GrownTreeMixin.java') {
+        // 1.18 has two placing callbacks. The callback for roots was added by mangroves.
+        filter { line -> line.replace('argsOnly=true,ordinal=2','argsOnly=true,ordinal=1') }
+    }
+    source.filesMatching('tr/belediye/mixin/OreExperienceAccess.java') {
+        filter { line -> line.replace('DropExperienceBlock','OreBlock').replace('IntProvider','UniformInt') }
+    }
+    source.filesMatching('tr/belediye/VillageText.java') {
+        filter { line ->
+            line.replace('net.minecraft.network.chat.contents.TranslatableContents','net.minecraft.network.chat.TranslatableComponent')
+                .replace('label.getContents() instanceof TranslatableContents', 'label instanceof TranslatableComponent')
+        }
+    }
+    source.filesMatching('tr/belediye/work/NightRest.java') {
+        filter { line ->
+            line.replace('import net.minecraft.world.entity.ai.village.poi.PoiTypes;', 'import net.minecraft.world.entity.ai.village.poi.PoiType;')
+                .replace('t->t.is(PoiTypes.HOME)', 't->t==PoiType.HOME')
+                .replace('(type,pos)->pos.equals(place.bed)', 'pos->pos.equals(place.bed)')
+        }
+    }
+    source.filesMatching('tr/belediye/work/FishingRoute.java') {
+        filter { line ->
+            line.replace('return getStartNode(start);', '''
+                var node=getNode(start);
+                node.type=getCachedBlockType(mob,start.getX(),start.getY(),start.getZ());
+                node.costMalus=mob.getPathfindingMalus(node.type);
+                return node;''')
+        }
+    }
+    source.filesMatching('tr/belediye/core/VillageEconomy.java') {
+        filter { line -> line.replace('@Override public boolean hasAnyMatching(', 'public boolean hasAnyMatching(') }
+    }
+    source.filesMatching(['tr/belediye/client/BelediyeScreen.java','tr/belediye/client/OrderQuantityScreen.java']) {
+        filter { line ->
+            line.endsWith(' extends Screen {') ? line+'\n    private void rebuildWidgets() { clearWidgets(); setFocused(null); init(); }' : line
+        }
+    }
+    source.filesMatching('tr/belediye/client/WorkerArms.java') {
+        filter { line ->
+            if (line.trim()=='private WorkerArms() {}') return line+'''
+    public static boolean hasPart(ModelPart root, String name) {
+        try { return root.getChild(name)!=null; }
+        catch (java.util.NoSuchElementException absent) { return false; }
+    }'''
+            line.replace('model.root().hasChild("body")','hasPart(model.root(),"body")')
+                .replace('body.getInitialPose()', 'body.storePose()')
+        }
+    }
+    source.filesMatching('tr/belediye/mixin/WorkerArmsModelMixin.java') {
+        filter { line -> line.replace('root.hasChild("arms")', 'WorkerArms.hasPart(root,"arms")') }
+    }
+    source.filesMatching('tr/belediye/mixin/WorkerHandLayerMixin.java') {
+        filter { line ->
+            if (line.contains('@Shadow @Final private ItemInHandRenderer')) return null
+            line.replace('model,v,itemInHandRenderer,', 'model,v,net.minecraft.client.Minecraft.getInstance().getItemInHandRenderer(),')
+        }
+    }
+    source.filesMatching('tr/belediye/core/MerchantParcel.java') {
+        filter { line ->
+            if (line.startsWith('import net.minecraft.world.item.Instrument') ||
+                    line.contains('Items.GOAT_HORN') || line.contains('case HORN ->') ||
+                    line.contains('Instruments.PONDER_GOAT_HORN')) return null
+            line.replace(' HORN("Düşünce keçi boynuzu"),','')
+        }
+    }
+    source.filesMatching('tr/belediye/work/ForestFloor.java') {
+        filter { line -> line.contains('Blocks.MANGROVE_ROOTS') ? '                ) return true;' : line }
+    }
+    source.filesMatching('tr/belediye/work/TreeSafety.java') {
+        filter { line -> line.contains('wood==Blocks.MANGROVE_LOG') ? '        return ground.is(BlockTags.DIRT);' : line }
+    }
+    source.filesMatching(['tr/belediye/work/LumberjackJobs.java','tr/belediye/work/TreeFamilies.java']) {
+        filter { line ->
+            if (line.contains('Blocks.MANGROVE_')) return null
+            if (line.contains('state.is(BlockTags.OVERWORLD_NATURAL_LOGS)')) return '''        if (state.is(Blocks.OAK_LOG) || state.is(Blocks.SPRUCE_LOG) || state.is(Blocks.BIRCH_LOG)
+                || state.is(Blocks.JUNGLE_LOG) || state.is(Blocks.ACACIA_LOG) || state.is(Blocks.DARK_OAK_LOG)) return true;'''
+            line.replace('Blocks.ACACIA_LOG,Blocks.ACACIA_SAPLING,','Blocks.ACACIA_LOG,Blocks.ACACIA_SAPLING);')
+        }
+    }
+}

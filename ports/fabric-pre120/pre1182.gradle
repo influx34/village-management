@@ -1,0 +1,43 @@
+// In 1.18.1 and earlier tags and configured features are exposed without holders.
+ext.adaptBefore1182 = { CopySpec source ->
+    source.filesMatching('tr/belediye/**/*.java') {
+        filter { line ->
+            if (line=='import net.minecraft.tags.TagKey;') return null
+            line.replace('TagKey<','net.minecraft.tags.Tag<')
+                .replace('net.minecraft.tags.TagKey.create(', 'TagKey.create(')
+                .replace('TagKey.create(net.minecraft.core.Registry.ITEM_REGISTRY,', 'tr.belediye.platform.VersionTags.items(')
+                .replace('TagKey.create(net.minecraft.core.Registry.BLOCK_REGISTRY,', 'tr.belediye.platform.VersionTags.blocks(')
+                .replace('TagKey.create(net.minecraft.core.Registry.ENTITY_TYPE_REGISTRY,', 'tr.belediye.platform.VersionTags.entities(')
+                .replace('item.builtInRegistryHolder().is(net.minecraft.tags.ItemTags.LOGS)', 'net.minecraft.tags.ItemTags.LOGS.contains(item)')
+                .replace('plant.asItem().builtInRegistryHolder().is(ItemTags.SAPLINGS)', 'ItemTags.SAPLINGS.contains(plant.asItem())')
+                .replace('item.builtInRegistryHolder().is(', 'new net.minecraft.world.item.ItemStack(item).is(')
+                .replace('net.minecraft.core.Holder<? extends net.minecraft.world.level.levelgen.feature.ConfiguredFeature<?,?>>', 'net.minecraft.world.level.levelgen.feature.ConfiguredFeature<?,?>')
+                .replace('new HashSet<net.minecraft.core.Holder<?>>()', 'new HashSet<net.minecraft.world.level.levelgen.feature.ConfiguredFeature<?,?>>()')
+                .replace('var feature=key.value();', 'var feature=key;')
+        }
+    }
+    source.filesMatching('tr/belediye/work/FarmSeeds.java') {
+        filter { line ->
+            line.replace('item.builtInRegistryHolder().tags().anyMatch(t->{','net.minecraft.tags.ItemTags.getAllTags().getMatchingTags(item).stream().anyMatch(t->{')
+                .replace('var loc=t.location();','var loc=t;')
+        }
+    }
+    source.filesMatching('tr/belediye/work/OreTypes.java') {
+        filter { line ->
+            line.replace('entry.getTags().anyMatch(tag->oreTag(tag.location()))', 'net.minecraft.tags.BlockTags.getAllTags().getMatchingTags(block).stream().anyMatch(OreTypes::oreTag)')
+                .replace('block.asItem().builtInRegistryHolder().tags().anyMatch(tag->oreTag(tag.location()))','net.minecraft.tags.ItemTags.getAllTags().getMatchingTags(block.asItem()).stream().anyMatch(OreTypes::oreTag)')
+        }
+    }
+    source.filesMatching('tr/belediye/work/MineProducts.java') {
+        filter { line ->
+            if (line.contains('for(var item:net.minecraft.core.Registry.ITEM.getTagOrEmpty')) return '                    for(var item:net.minecraft.tags.ItemTags.getAllTags().getTagOrEmpty(key).getValues())'
+            line.replace('item.value()', 'item')
+        }
+    }
+    source.filesMatching('tr/belediye/work/FishingSite.java') {
+        filter { line ->
+            line.replace('biome.is(net.minecraft.tags.BiomeTags.IS_OCEAN)', 'biome.getBiomeCategory()==net.minecraft.world.level.biome.Biome.BiomeCategory.OCEAN')
+                .replace('biome.is(net.minecraft.tags.BiomeTags.IS_RIVER)', 'biome.getBiomeCategory()==net.minecraft.world.level.biome.Biome.BiomeCategory.RIVER')
+        }
+    }
+}

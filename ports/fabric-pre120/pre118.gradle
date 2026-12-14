@@ -1,0 +1,51 @@
+// 1.17 uses nullable chunk sections, a single view distance and the original block entity save contract.
+ext.adaptBefore118 = { CopySpec source, String target ->
+    source.filesMatching('tr/belediye/**/*.java') {
+        filter { line ->
+            line.replaceAll(/\b(worker|customer|animal|target)\.getLevel\(\)/) { _, entity -> entity+'.level' }
+                .replace('player.getLevel() instanceof ServerLevel', 'player.level instanceof ServerLevel')
+                .replace('player.getLevel().isClientSide', 'player.level.isClientSide')
+                .replace('JsonParser.parseString(', 'new JsonParser().parse(')
+                .replace('JsonParser.parseReader(', 'new JsonParser().parse(')
+                .replace('residents.isEmpty()', 'residents.size()==0')
+                .replace('!row.oreAlerts.isEmpty()', 'row.oreAlerts.size()>0')
+                .replace('!oreAlerts.isEmpty()', 'oreAlerts.size()>0')
+                .replace('isHoveredOrFocused()', '(isHovered() || isFocused())')
+                .replace('level.scheduleTick(', 'level.getBlockTicks().scheduleTick(')
+                .replace('v.resetFallDistance();', 'v.fallDistance=0;')
+                .replace('getSimulationDistance()', 'getViewDistance()')
+                .replace('AMBIENT, AXOLOTLS, WATER_CREATURE', 'AMBIENT, WATER_CREATURE')
+                .replace('chunk.getSection(si)', 'chunk.getSections()[si]')
+                .replaceAll(/chunk\.getSection\(level\.getSectionIndexFromSectionY\(([.\w]+)\)\)/) { _, y -> 'chunk.getSections()[level.getSectionIndexFromSectionY('+y+')]' }
+                .replace('return !section.hasOnlyAir() &&', 'return section!=null && !section.isEmpty() &&')
+                .replace('if(!sec.hasOnlyAir() &&', 'if(sec!=null && !sec.isEmpty() &&')
+                .replace('if(!section.maybeHas(GourdBeds::isStem))', 'if(section==null || !section.maybeHas(GourdBeds::isStem))')
+                .replace('.hasOnlyAir()', '.isEmpty()')
+        }
+    }
+    source.filesMatching('tr/belediye/work/FishingSite.java') {
+        filter { line -> line.contains('LevelChunkSection section=chunk.') ? line+'\n        if(section==null) return;' : line }
+    }
+    source.filesMatching('tr/belediye/work/ForestSearch.java') {
+        filter { line ->
+            line.replace('if(blocks==null || !planting &&', '''if(blocks==null) height=chunk!=null && planting && plantPass!=PlantPass.DARK_OAK && (section.y&15)==0?1:0;
+            else if(!planting &&''')
+                .replace('var state=blocks.getBlockState(', 'var state=blocks==null?Blocks.AIR.defaultBlockState():blocks.getBlockState(')
+        }
+    }
+    // Fabric API 0.36.0 for 1.17 predates the Transfer API. The vanilla hopper guards remain active.
+    if (target=='1.17') source.filesMatching('tr/belediye/work/PersonalDepots.java') {
+        filter { line ->
+            if(line.startsWith('import net.fabricmc.fabric.api.transfer.') || line.contains('ItemStorage.SIDED.registerForBlockEntities(')
+                    || line.contains('Storage.empty() : null,') || line.trim()=='BlockEntityType.CHEST,BlockEntityType.TRAPPED_CHEST);') return null
+            line
+        }
+    }
+    source.filesMatching('tr/belediye/DeskEntity.java') {
+        filter { line ->
+            line.replace('protected void saveAdditional(CompoundTag n)', 'public CompoundTag save(CompoundTag n)')
+                .replace('super.saveAdditional(n);', 'super.save(n);')
+                .replace('n.putUUID("DeskId",id);', 'n.putUUID("DeskId",id);\n        return n;')
+        }
+    }
+}

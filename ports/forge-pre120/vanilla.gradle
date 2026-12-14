@@ -1,0 +1,217 @@
+// The vanilla 1.19 changes mirror the Fabric adapter. The loader bindings live in shared.gradle.
+ext.vanillaSourceRules = { org.gradle.api.file.CopySpec spec, String target ->
+    def before194 = target != '1.19.4'
+    def before193 = !(target in ['1.19.4','1.19.3'])
+    def before191 = target == '1.19'
+    def omitted = ['CarryDataMixin','CarryPlacementMixin','JadeVillagerProfessionMixin']
+    spec.with {
+        omitted.each { exclude "tr/belediye/mixin/${it}.java" }
+        if (before194) exclude 'tr/belediye/mixin/VillagerFarmlandMixin.java'
+        filesMatching('tr/belediye/**/*.java') {
+            filter { line ->
+                line.replace('.serverLevel()', '.getLevel()')
+                    .replace('.level()', '.getLevel()')
+                    .replace('if(level() instanceof', 'if(getLevel() instanceof')
+                    .replace('.onGround()', '.isOnGround()')
+                    .replace('params.getParameter(', 'params.getParam(')
+                    .replace('BlockTags.MAINTAINS_FARMLAND', 'TagKey.create(Registries.BLOCK,new ResourceLocation("minecraft", "maintains_farmland"))')
+                    .replace('.getLootData()', '.getLootTables()')
+                    .replace('LootDataManager', 'LootTables')
+                    .replace('LootParams', 'LootContext')
+                    .replace('LootDataType.TABLE.parser().toJsonTree(loot.getLootTable(key),LootTable.class)', 'LootTables.serialize(loot.get(key))')
+                    .replace('.getLootTables().getLootTable(', '.getLootTables().get(')
+            }
+        }
+        filesMatching('tr/belediye/Belediye.java') {
+            filter { line ->
+                line.replace('modifyEntriesEvent(ResourceKey.create(Registries.CREATIVE_MODE_TAB,','modifyEntriesEvent(')
+                    .replace('"functional_blocks")))', '"functional_blocks"))')
+                    .replace('chunk.findBlocks(', 'LoadedBlocks.scan(chunk,')
+            }
+        }
+        filesMatching(['tr/belediye/ManagementDesk.java','tr/belediye/TreasuryChest.java']) {
+            filter { line ->
+                if (line.trim() in ['ManagementDesk() {','TreasuryChest() {']) {
+                    return """    @Override public net.minecraft.world.level.material.PushReaction getPistonPushReaction(BlockState state) {
+        return net.minecraft.world.level.material.PushReaction.BLOCK;
+    }
+${line}"""
+                }
+                line.replace('.pushReaction(net.minecraft.world.level.material.PushReaction.BLOCK)', '')
+            }
+        }
+        filesMatching('tr/belediye/work/MineProducts.java') {
+            filter { line -> line.endsWith('import net.minecraft.world.level.storage.loot.LootDataType;') ? null : line }
+        }
+        // Some older registries contain experimental items without a survival price.
+        // Apply the same eligibility predicate as TradeCatalog.Prices, but keep GOODS
+        // for items already bought and leave existing, prepaid wish snapshots intact.
+        filesMatching('tr/belediye/core/ResidentWishes.java') {
+            filter { line ->
+                if (line.trim()=='static List<Want> catalog() { return GOODS; }') {
+                    return '''    private static final List<Want> ORDERABLE=GOODS.stream()
+            .filter(w->TradeCatalog.discoverable(w.item)).toList();
+    static List<Want> catalog() { return ORDERABLE; }'''
+                }
+                line.replace('new ArrayList<Want>(GOODS.size())','new ArrayList<Want>(ORDERABLE.size())')
+                    .replace('for(Want base:GOODS)', 'for(Want base:ORDERABLE)')
+                    .replace('int unit=offer.quote(1).price();', 'if(offer==null) return List.of(); int unit=offer.quote(1).price();')
+                    .replace('unitPrices.add(lot(base,', 'if(offer!=null) unitPrices.add(lot(base,')
+                    .replace('occasionalOrder=choices.isEmpty() && time>=occasionalAt;', 'occasionalOrder=!unitPrices.isEmpty() && choices.isEmpty() && time>=occasionalAt;')
+            }
+        }
+        filesMatching('tr/belediye/client/*Screen.java') {
+            filter { line ->
+                line.replace('net.minecraft.client.gui.GuiGraphics','com.mojang.blaze3d.vertex.PoseStack')
+                    .replace('GuiGraphics','PoseStack')
+                    .replace('protected void renderWidget(', 'public void renderWidget(')
+                    .replace('g.pose().','g.')
+                    .replace('g.fill(', 'net.minecraft.client.gui.GuiComponent.fill(g,')
+                    .replace('g.renderOutline(', 'net.minecraft.client.gui.GuiComponent.renderOutline(g,')
+                    .replace('g.renderFakeItem(', 'net.minecraft.client.Minecraft.getInstance().getItemRenderer().renderAndDecorateFakeItem(g,')
+                    .replace('g.renderItemDecorations(', 'net.minecraft.client.Minecraft.getInstance().getItemRenderer().renderGuiItemDecorations(g,')
+                    .replaceAll(/g\.drawString\((font|f|getFont\(\)),(.*),\s*false\);/) { _, fontArg, args -> "${fontArg}.draw(g,${args});" }
+            }
+        }
+        filesMatching('tr/belediye/mixin/CoinCountMixin.java') {
+            filter { line ->
+                line.replace('net.minecraft.client.gui.GuiGraphics','net.minecraft.client.renderer.entity.ItemRenderer')
+                    .replace('GuiGraphics', 'ItemRenderer')
+                    .replace('renderItemDecorations(Lnet', 'renderGuiItemDecorations(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet')
+                    .replace('renderCoins(Font', 'renderCoins(com.mojang.blaze3d.vertex.PoseStack g,Font')
+                    .replace('renderItemDecorations(font', 'renderGuiItemDecorations(g,font')
+            }
+        }
+        if (before194) {
+            filesMatching('tr/belediye/**/*.java') {
+                filter { line ->
+                    line
+                        .replace('net.minecraft.world.item.ItemDisplayContext','net.minecraft.client.renderer.block.model.ItemTransforms.TransformType')
+                        .replace('ItemDisplayContext.', 'TransformType.')
+                        .replace('BlockPos.containing(', 'new BlockPos(')
+                        .replace('@Override public boolean canTakeItem(', 'public boolean canTakeItem(')
+                        .replace('v.teleportTo(destination,x,pos.getY(),z,Set.of(),v.getYRot(),v.getXRot())', 'tr.belediye.platform.OldInteractions.recall(v,destination,x,pos.getY(),z)')
+                        .replace('Component.translatableWithFallback(item,value).getString()', 'I18n.exists(item) ? I18n.get(item) : value')
+                        .replace('Component.translatableWithFallback(key,SOURCE.get(key),args)', 'Component.translatable(key,args)')
+                        .replace('Component.translatableWithFallback(exact,source)', 'Component.translatable(exact)')
+                        .replace('Component.translatableWithFallback(form.key,SOURCE.get(form.key),args)', 'Component.translatable(form.key,args)')
+                        .replace('Component.translatableWithFallback(key,rank.group(1))', 'Component.translatable(key)')
+                        .replace('Component.translatableWithFallback(key,display)', 'Component.translatable(key)')
+                        .replaceAll(/tool\.is\(ItemTags\.(AXES|PICKAXES|HOES|SHOVELS)\)/) { _, kind ->
+                            def tool=['AXES':'Axe','PICKAXES':'Pickaxe','HOES':'Hoe','SHOVELS':'Shovel'][kind]
+                            "(tool.getItem() instanceof net.minecraft.world.item.${tool}Item || tool.is(ItemTags.${kind}))"
+                        }
+                        .replaceAll(/ItemTags\.(AXES|PICKAXES|HOES|SHOVELS)/) { _, kind ->
+                            'net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.ITEM,new net.minecraft.resources.ResourceLocation("minecraft","'+kind.toLowerCase(Locale.ROOT)+'"))'
+                        }
+                }
+            }
+            filesMatching('tr/belediye/core/ResidentWishes.java') {
+                filter { line ->
+                    line.replace('box.getItem(0)', 'box.getRecord()')
+                        .replace('box.isRecordPlaying()', 'box.saveWithoutMetadata().getBoolean("IsPlaying")')
+                        .replace('!box.removeItem(0,1).isEmpty()', 'tr.belediye.platform.OldInteractions.take(level,playingAt,box)')
+                        .replace('box.setItem(0,disc);','if(!tr.belediye.platform.OldInteractions.play(level,destination,box,disc)) return;')
+                }
+            }
+            filesMatching('tr/belediye/work/*.java') {
+                filter { line ->
+                    if (line.contains('if(log==Blocks.CHERRY_LOG)') || line.contains('allow(Blocks.CHERRY_SAPLING,')) return null
+                    line.replace(', Blocks.CHERRY_LOG,Blocks.CHERRY_SAPLING','')
+                }
+            }
+            filesMatching('tr/belediye/client/*Screen.java') {
+                filter { line ->
+                    line.replace('StringWidget', 'AbstractWidget')
+                        .replace('super(x, y, width, HEIGHT, summary, font);','super(x, y, width, HEIGHT, summary);')
+                        .replace('getFont()', 'Minecraft.getInstance().font')
+                        .replace('renderWidget(', 'renderButton(')
+                        .replace('net.minecraft.client.gui.GuiComponent.renderOutline(', 'Frames.outline(')
+                        .replace('renderAndDecorateFakeItem(g,', 'renderAndDecorateFakeItem(')
+                        .replace('renderGuiItemDecorations(g,', 'renderGuiItemDecorations(')
+                }
+            }
+            filesMatching('tr/belediye/mixin/CoinCountMixin.java') {
+                filter { line ->
+                    line.replace('Lcom/mojang/blaze3d/vertex/PoseStack;', '')
+                        .replace('com.mojang.blaze3d.vertex.PoseStack g,', '')
+                        .replace('renderGuiItemDecorations(g,', 'renderGuiItemDecorations(')
+                }
+            }
+            // The third BiConsumer of doPlace paints the foliage. From 1.19.4 it has a dedicated interface.
+            filesMatching('tr/belediye/mixin/GrownTreeMixin.java') {
+                filter { line ->
+                    line.replace('argsOnly=true)', 'argsOnly=true,ordinal=2)')
+                        .replace('FoliagePlacer.FoliageSetter','BiConsumer<BlockPos,BlockState>')
+                }
+            }
+            filesMatching('tr/belediye/work/TreeGrowth.java') {
+                filter { line ->
+                    if(line.contains('boolean isSet(BlockPos') || line.contains('return new FoliageSetter()')) return null
+                    line.replace('net.minecraft.world.level.levelgen.feature.foliageplacers.FoliagePlacer.FoliageSetter','java.util.function.BiConsumer')
+                        .replace('FoliageSetter','BiConsumer<BlockPos,BlockState>')
+                        .replace('@Override public void set(BlockPos pos,BlockState state) {','return (pos,state)-> {')
+                        .replace('original.set(pos,state);','original.accept(pos,state);')
+                        .replace('        };','        ;')
+                }
+            }
+        }
+        if (before193) {
+            exclude 'tr/belediye/mixin/BedClaimMixin.java'
+            filesMatching('tr/belediye/mixin/*TreeFeatureAccess.java') {
+                filter { line -> line.replace('net.minecraft.resources.ResourceKey<net.minecraft.world.level.levelgen.feature.ConfiguredFeature',
+                        'net.minecraft.core.Holder<? extends net.minecraft.world.level.levelgen.feature.ConfiguredFeature') }
+            }
+            filesMatching('tr/belediye/work/TreeFamilies.java') {
+                filter { line ->
+                    if (line.contains('var registry=level.registryAccess()')) return null
+                    line.replace('var feature=registry.get(key);','var feature=key.value();')
+                        .replace('var seen=new HashSet<net.minecraft.resources.ResourceKey<?>>();','var seen=new HashSet<net.minecraft.core.Holder<?>>();')
+                }
+            }
+            filesMatching('tr/belediye/**/*.java') {
+                filter { line ->
+                    if (line.contains('import net.minecraft.core.registries.') || line.contains('import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents;')
+                        || line.contains('ItemGroupEvents.modifyEntriesEvent(') || line.contains('"functional_blocks"')) return null
+                    line.replace('net.minecraft.core.registries.', '')
+                        .replace('BuiltInRegistries.', 'net.minecraft.core.Registry.')
+                        .replaceAll(/Registries\.([A-Z_]+)/) { _, key -> 'net.minecraft.core.Registry.'+key+'_REGISTRY' }
+                        .replace('new BlockItem(DESK, new Item.Properties())','new BlockItem(DESK, new Item.Properties().tab(net.minecraft.world.item.CreativeModeTab.TAB_DECORATIONS))')
+                        .replace('new Properties().stacksTo(1)', 'new Properties().tab(net.minecraft.world.item.CreativeModeTab.TAB_MISC).stacksTo(1)')
+                        .replace('.canBeReplaced()', '.getMaterial().isReplaceable()')
+                        .replace('stack.copyWithCount(stack.getCount()-take)','tr.belediye.platform.Stacks.copy(stack,stack.getCount()-take)')
+                        .replaceAll(/(\w+(?:\.\w+\(\w*\))?)\.copyWithCount\(1\)/) { _, stack -> 'tr.belediye.platform.Stacks.copy('+stack+',1)' }
+                        .replace('evaluator.setCanWalkOverFences(original.canWalkOverFences());', '')
+                        .replace('FireworkRocketItem.setDuration(stack, (byte)1)', 'stack.getOrCreateTagElement("Fireworks").putByte("Flight",(byte)1)')
+                        .replace('EntityDataAccessor<Long> BELEDIYE_WORK_SWING', 'EntityDataAccessor<String> BELEDIYE_WORK_SWING')
+                        .replace('EntityDataSerializers.LONG', 'EntityDataSerializers.STRING')
+                        .replace('define(BELEDIYE_WORK_SWING,-1L)', 'define(BELEDIYE_WORK_SWING,"-1")')
+                        .replace('return getEntityData().get(BELEDIYE_WORK_SWING);', 'return Long.parseLong(getEntityData().get(BELEDIYE_WORK_SWING));')
+                        .replace('set(BELEDIYE_WORK_SWING,tick)', 'set(BELEDIYE_WORK_SWING,Long.toString(tick))')
+                }
+            }
+            filesMatching('tr/belediye/client/*.java') {
+                filter { line ->
+                    if(line.startsWith('import net.minecraft.client.gui.components.') && ['Button','EditBox','Tooltip','AbstractWidget'].any{ line.endsWith('.'+it+';') }) return null
+                    line.replace('com.mojang.math.Axis', 'com.mojang.math.Vector3f')
+                        .replace('Axis.', 'Vector3f.')
+                        .replace('job.getAsJsonArray("species").asList().stream()', 'java.util.stream.StreamSupport.stream(job.getAsJsonArray("species").spliterator(),false)')
+                        .replaceAll(/\bButton\b/, 'ClassicButton')
+                        .replaceAll(/\bEditBox\b/, 'ClassicEditBox')
+                        .replace('extends AbstractWidget','extends ClassicButton')
+                        .replace('protected void updateWidgetNarration(', 'public void updateNarration(')
+                        .replaceAll(/,\s*DEFAULT_NARRATION/, '')
+                        .replace('Tooltip.create(', '(')
+                }
+            }
+        }
+    // Until 1.19.1 jukeboxes did not track record play time. Cat runs for 185 seconds.
+    if (before191) filesMatching('tr/belediye/core/ResidentWishes.java') {
+        filter { line ->
+            line.replace('box.isRecordPlaying()','now<nextLeisure')
+                .replace('box.saveWithoutMetadata().getBoolean("IsPlaying")','now<nextLeisure')
+                .replace('playingAt=destination;', 'nextLeisure=now+185*20; playingAt=destination;')
+        }
+    }
+    }
+}

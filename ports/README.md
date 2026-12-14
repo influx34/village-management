@@ -25,3 +25,9 @@ The Fabric adapters for 1.20 and 1.20.4 include hooks for Jade and Carry On. The
 ## Economy
 
 The tables under `economy` list merchant prices in whole coins, production routes and fuel inputs for each supported version. The 1.20.1 builds share the root resources. These tables cover vanilla items. Third-party items keep their own namespaces.
+
+## Older versions
+
+The [1.18 and 1.19 betas](https://github.com/influx34/village-management/releases/tag/v2.8.0-beta.1-mc1.18-1.19) use Java 17. All five 1.19 releases have Fabric and Forge builds. The three 1.18 releases in this group use Fabric. The Fabric builds require the corresponding Fabric API. Only install one loader's file.
+
+See the [earlier Fabric](fabric-pre120/README.md) and [Forge 1.19](forge-pre120/README.md) build instructions. Additional targets in the Gradle scripts are experimental until their release files are available. Never load a world from a newer Minecraft version into an older version.
