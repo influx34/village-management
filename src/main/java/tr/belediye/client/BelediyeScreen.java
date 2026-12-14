@@ -453,13 +453,14 @@ final class BelediyeScreen extends Screen {
             for(var row:rows("quickSales")) {
                 String id=string(row,"id");
                 int durability=integer(row,"durability"),remaining=integer(row,"remaining");
-                long payout=VillageCatalog.resalePayout(integer(row,"unit"),1,remaining,durability);
+                long payout=VillageCatalog.resalePayout(row,1);
                 String condition=durability>0?tr("ui.durability")+remaining+"/"+durability:tr("ui.sale_count", integer(row,"count"));
                 int room=integer(row,"room");
                 long funds=longValue(data,"merchantBalance");
                 boolean funded=funds>0 && funds>=payout;
-                entries.add(new Entry(id,string(row,"name"),room==0?tr("ui.full"):!funded?tr("ui.insufficient"):tr("ui.unit_sale_price", condition, coins(payout)),
-                        room>0 && funded,()->{saleStack=row;open(Page.SALE_AMOUNT);}));
+                boolean belowCoin=payout==0 && VillageCatalog.resalePayout(row,Math.min(room,integer(row,"count")))==0;
+                entries.add(new Entry(id,string(row,"name"),room==0?tr("ui.full"):belowCoin?tr("sale.below_coin"):!funded?tr("ui.insufficient"):tr("ui.unit_sale_price", condition, coins(payout)),
+                        room>0 && funded && !belowCoin,()->{saleStack=row;open(Page.SALE_AMOUNT);}));
             }
             list(entries,tr("ui.no_goods"));
             return;
@@ -467,11 +468,12 @@ final class BelediyeScreen extends Screen {
         String id=string(saleStack,"id"),name=string(saleStack,"name");
         subheading=name+tr("ui.sale_quantity");
         for(int quantity=1;quantity<=Math.min(integer(saleStack,"room"),integer(saleStack,"count"));quantity++) {
-            long payout=VillageCatalog.resalePayout(integer(saleStack,"unit"),quantity,integer(saleStack,"remaining"),integer(saleStack,"durability"));
+            long payout=VillageCatalog.resalePayout(saleStack,quantity);
+            if(payout==0) continue;
             if(longValue(data,"merchantBalance")==0 || payout>longValue(data,"merchantBalance")) break;
             String price=coins(payout);
             var decision=new Decision(Page.QUICK_SELL,quantity+" × "+name,id,price,
-                    tr("ui.sale_info"),
+                    tr(saleStack.has("capN")?"ui.sale_capped":"ui.sale_info"),
                     "quickSell",id,string(saleStack,"selection")+":"+quantity);
             entries.add(option(id,tr("ui.sale_count", quantity),price,()->confirm(decision)));
         }

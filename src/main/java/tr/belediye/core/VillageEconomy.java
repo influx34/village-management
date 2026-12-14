@@ -62,7 +62,8 @@ public final class VillageEconomy {
     public static boolean isCurrency(Item item) { return CURRENCIES.contains(item); }
     public static boolean isMoneyExchange(Item item) {
         return isCurrency(item) || item==Items.COPPER_BLOCK || item==Items.IRON_BLOCK || item==Items.GOLD_BLOCK
-                || item==Items.DIAMOND_BLOCK || item==Items.EMERALD_BLOCK || item==Items.GOLD_NUGGET || item==Items.IRON_NUGGET;
+                || item==Items.DIAMOND_BLOCK || item==Items.EMERALD_BLOCK || item==Items.GOLD_NUGGET || item==Items.IRON_NUGGET
+                || "copper_nugget".equals(TradeCatalog.id(item));
     }
     public static String currencyLabel(Item item) { return Coin.of(item).label; }
     public static int copperValue(Item item) { return Coin.of(item).units; }

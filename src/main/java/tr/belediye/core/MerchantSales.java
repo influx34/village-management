@@ -29,6 +29,9 @@ final class MerchantSales {
     private static String selection(int slot,ItemStack stack) {
         return slot+":"+stack.getCount()+":"+Objects.hashCode(stack.getTag());
     }
+    private static String token(int slot, ItemStack stack,int unit,CraftMargins.Rate cap) {
+        return selection(slot,stack)+":"+unit+(cap==null?"":"~"+cap.token());
+    }
 
     static JsonArray view(ServerPlayer player,VillageData data,VillageData.Resident trader) {
         JsonArray rows=new JsonArray();
@@ -46,7 +49,12 @@ final class MerchantSales {
             row.addProperty("id",id);
             VillageText.itemLabel(row,stack);
             int unit=data.market.unit(trader.hall,offer,day);
-            row.addProperty("selection",selection(slot,stack)+":"+unit);
+            var cap=data.market.resaleLimit(trader.hall,id,day);
+            row.addProperty("selection",token(slot,stack,unit,cap));
+            if(cap!=null) {
+                row.addProperty("capN",cap.numerator().toString());
+                row.addProperty("capD",cap.denominator().toString());
+            }
             row.addProperty("room",space(trader,stack));
             row.addProperty("count",Math.min(stack.getCount(),offer.count()));
             row.addProperty("unit",unit);
@@ -75,15 +83,18 @@ final class MerchantSales {
         long day=VillagePrices.today(player.serverLevel().getServer());
         openDay(data,trader,day);
         int unit=data.market.unit(trader.hall,offer,day);
+        var cap=data.market.resaleLimit(trader.hall,id,day);
         if(!stack.is(offer.item()) || quantity<1 || quantity>Math.min(stack.getCount(),offer.count())
-                || !terms.equals(selection(slot,stack)+":"+unit+":"+quantity)) return "Envanter veya fiyat değişti. Ürünü tekrar seç.";
+                || !terms.equals(token(slot,stack,unit,cap)+":"+quantity)) return "Envanter veya fiyat değişti. Ürünü tekrar seç.";
         if(space(trader,stack)<quantity) return "Envanterimde bu kadar yer yok. Yarın tekrar gel.";
         int durability=stack.getMaxDamage();
-        long payout=VillageCatalog.resalePayout(unit,quantity,durability-stack.getDamageValue(),durability);
+        long payout=cap==null ? VillageCatalog.resalePayout(unit,quantity,durability-stack.getDamageValue(),durability)
+                : cap.payout(quantity,durability-stack.getDamageValue(),durability);
+        if(payout<1) return "Satış bedeli 1 madeni paranın altında.";
         long funds=trader.wallet.cash.get(VillageEconomy.Coin.MINT);
         if(funds==0 || funds<payout) return "Param yetmiyor. Bakiyem: "+funds+" madeni para.";
         var sold=inv.removeItem(slot,quantity);
-        if(payout>0 && !CoinItem.credit(player,payout)) {
+        if(!CoinItem.credit(player,payout)) {
             if(inv.getItem(slot).isEmpty()) inv.setItem(slot,sold); else inv.getItem(slot).grow(quantity);
             inv.setChanged();
             return "Ödeme için envanterinde bir yuva aç.";

@@ -10,7 +10,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.SpawnEggItem;
 import tr.belediye.core.VillageCatalog.Offer;
 
-/** Vanilla Java 1.20.1, ordinary survival without commands or experimental features. */
+/** The original 1.20.1 exclusion list is used when no version catalog is bundled. */
 public final class TradeCatalog {
     private static final Set<String> UNOBTAINABLE=Set.of(
             "air","bedrock","barrier","light","structure_void","structure_block","jigsaw","debug_stick","knowledge_book",
@@ -33,6 +33,8 @@ public final class TradeCatalog {
         if(item==Items.AIR || item==tr.belediye.Belediye.COIN || id.equals("belediye:belediye_kasasi")) return false;
         if (item instanceof SpawnEggItem) return false;
         if (id.contains(":")) return !id.equals("farmersdelight:debug_pumpkin_pie") && !id.equals("farmersdelight:rich_soil_farmland");
+        // Only offer the intersection of the loaded registry and the target version's survival list.
+        if (VersionPrices.active()) return VersionPrices.coins(id) > 0;
         return !UNOBTAINABLE.contains(id) && !id.startsWith("infested_");
     }
     // Older saves can contain paid orders for items that have since gone off sale.

@@ -15,7 +15,7 @@ import tr.belediye.core.ResidentWishes.Want;
 import tr.belediye.core.VillageCatalog.Offer;
 import tr.belediye.core.VillageEconomy.Coin;
 
-/** Quotes for the supported 1.20.1 pack, generated from terrain observations and acquisition recipes. */
+/** Base pack quotes plus release-specific vanilla acquisition costs, before local market activity. */
 final class VillageMarket {
     private record Lot(int count,Coin coin,int amount) {
         static Lot parse(String[] fields,int offset,int paymentSlots) {
@@ -68,8 +68,12 @@ final class VillageMarket {
         Item item=original.item();
         Lot historical=CATALOG.merchant().get(item);
         int count=original.count(),copper;
+        int versionUnit=VersionPrices.coins(original.id());
         String entry=MERCHANT_LOTS.getProperty(original.id());
-        if(entry!=null) {
+        if(versionUnit>0) {
+            // Delivery time is still expressed in the old copper brackets. Do not round the sale price.
+            copper=Math.toIntExact((versionUnit*(long)count+99)/100);
+        } else if(entry!=null) {
             String[] terms=entry.split(",",-1);
             if(terms.length!=2) throw new IllegalStateException("Invalid merchant lot: "+original.id());
             count=Integer.parseInt(terms[0]);
@@ -92,8 +96,8 @@ final class VillageMarket {
                 copper=count*unit;
             }
         }
-        int unit=Math.max(1,Math.toIntExact(((long)copper*100+count-1)/count));
-        if(item==Items.COAL_BLOCK) unit=9*unitFromTable("coal");
+        int unit=versionUnit>0?versionUnit:Math.max(1,Math.toIntExact(((long)copper*100+count-1)/count));
+        if(item==Items.COAL_BLOCK && versionUnit==0) unit=9*unitFromTable("coal");
         if(item==tr.belediye.Belediye.DESK.asItem()) unit=3*unitFromTable("chest")+3*unitFromTable("book")+100;
         int ticks=original.ticks();
         if(historical==null) {
@@ -106,6 +110,8 @@ final class VillageMarket {
     }
 
     private static int unitFromTable(String id) {
+        int override=VersionPrices.coins(id);
+        if(override>0) return override;
         String[] terms=MERCHANT_LOTS.getProperty(id).split(",");
         int count=Integer.parseInt(terms[0]);
         return Math.toIntExact((100L*Integer.parseInt(terms[1])+count-1)/count);

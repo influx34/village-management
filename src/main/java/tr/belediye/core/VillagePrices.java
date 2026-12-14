@@ -21,6 +21,16 @@ final class VillagePrices {
         }
     }
     private final Map<Product,Day> prices=new HashMap<>();
+    private long capDay=Long.MIN_VALUE;
+    private final Map<String,Map<String,CraftMargins.Rate>> dailyCaps=new HashMap<>();
+    CraftMargins.Rate resaleLimit(String hall,String id,long day) {
+        // Trade volume changes tomorrow's prices. All offers today share one snapshot per hall.
+        if(day!=capDay) { dailyCaps.clear(); capDay=day; }
+        return dailyCaps.computeIfAbsent(hall,key->CraftMargins.limits(product->{
+            var offer=VillageCatalog.offer(product);
+            return offer==null || offer.librarianOnly() ? 0 : unit(key,offer,day);
+        })).get(id);
+    }
     static long today(MinecraftServer server) {return Math.floorDiv(server.overworld().getDayTime(),24000L);}
     int percent(String hall,VillageCatalog.Offer offer,long day) {
         Day p=prices.get(new Product(hall,offer.id()));
@@ -37,7 +47,7 @@ final class VillagePrices {
         long net=(day==before.day?before.net:0)+quantity;
         prices.put(key,new Day(day,before.at(day,offer.count()),net));
     }
-    void forget(String hall){ prices.keySet().removeIf(k->k.hall.equals(hall)); }
+    void forget(String hall){ prices.keySet().removeIf(k->k.hall.equals(hall)); dailyCaps.remove(hall); }
     ListTag save(){
         ListTag list=new ListTag();
         prices.forEach((key,p)->{
@@ -48,6 +58,7 @@ final class VillagePrices {
         return list;
     }
     void load(CompoundTag root){
+        dailyCaps.clear();
         for(Tag tag:root.getList("MarketPrices",Tag.TAG_COMPOUND)){
             CompoundTag n=(CompoundTag)tag;
             prices.put(new Product(n.getString("Hall"),n.getString("Product")),new Day(n.getLong("Day"),n.getInt("Percent"),n.getLong("Net")));

@@ -44,6 +44,14 @@ public final class VillageCatalog {
 
     public record Quote(int quantity, Item currency, int price, int copper) {}
 
+    public static long resalePayout(com.google.gson.JsonObject row, int quantity) {
+        int remaining=row.has("remaining")?row.get("remaining").getAsInt():0;
+        int durability=row.has("durability")?row.get("durability").getAsInt():0;
+        if(!row.has("capN")) return resalePayout(row.get("unit").getAsInt(),quantity,remaining,durability);
+        return new CraftMargins.Rate(row.get("capN").getAsBigInteger(),row.get("capD").getAsBigInteger())
+                .payout(quantity,remaining,durability);
+    }
+
     public static long resalePayout(int unit,int quantity,int remaining,int durability) {
         long total=(long)unit*quantity;
         if(durability<=0) return total/2;
