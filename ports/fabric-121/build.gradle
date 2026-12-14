@@ -8,7 +8,7 @@ if (!apis.containsKey(target)) throw new GradleException("Unsupported Minecraft 
 def common = file('../../src/main')
 def metadata = new groovy.json.JsonSlurper().parse(new File(common, 'resources/fabric.mod.json'))
 group = 'tr.belediye'
-version = metadata.version + '-beta.1'
+version = metadata.version + '-beta.2'
 base.archivesName = "belediye-fabric-$target"
 layout.buildDirectory.set(file("build/$target"))
 apply from: '../economy/quotes.gradle'
@@ -136,7 +136,15 @@ def sources = tasks.register('prepareSources', Sync) {
     }
     into layout.buildDirectory.dir('generated/java')
     filteringCharset = 'UTF-8'
-    doLast { project.adaptComponents(destinationDir); project.adapt121(destinationDir) }
+    doLast {
+        project.adaptComponents(destinationDir)
+        project.adapt121(destinationDir)
+        // The renderer now takes a packed ARGB tint after the living entity.
+        def outfit = new File(destinationDir, 'tr/belediye/mixin/VillagerOutfitLayerMixin.java')
+        def code = outfit.getText('UTF-8').replace('LivingEntity;FFF)V', 'LivingEntity;I)V')
+        if (!code.contains('LivingEntity;I)V')) throw new GradleException('Check the profession tint injection')
+        outfit.setText(code, 'UTF-8')
+    }
 }
 sourceSets.main.java.srcDir(sources)
 if (unifiedGrower) sourceSets.main.java.srcDir('../fabric-legacy/src/stem/java')

@@ -1,5 +1,7 @@
 # Village Management for Fabric 1.21 and 1.21.1
 
+Use **2.8.0-beta.2 or later** for these two versions. Beta.1 referred to the pre-1.21 method for tinting clothing. Beta.2 targets the new packed color argument. The remapped client method signatures and profession layer invocation were checked against the game classes. Full in-game visual testing is still pending.
+
 Use Java 21, Gradle 8.7, Fabric Loom 1.6.12 and Fabric Loader 0.16.14.
 
 | Minecraft | Fabric API |
