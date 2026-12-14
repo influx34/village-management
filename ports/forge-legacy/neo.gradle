@@ -1,0 +1,157 @@
+// NeoForge 20.2 through 20.4 use official Mojang names at runtime.
+// Compile against the exact installed NeoForge jars. The matching named client
+// classes are only a compilation input. They never enter the mod archive.
+import org.objectweb.asm.ClassReader
+import org.objectweb.asm.ClassWriter
+import org.objectweb.asm.Opcodes
+import org.objectweb.asm.tree.ClassNode
+buildscript {
+    dependencies {
+        classpath fileTree(dir:new File(gradle.gradleHomeDir,'lib'),include:['asm-*.jar'])
+    }
+}
+plugins { id 'java' }
+
+group = 'tr.belediye'
+def target = providers.gradleProperty('mc').get()
+def neoVersions = ['1.20.2':'20.2.93','1.20.3':'20.3.8-beta','1.20.4':'20.4.253']
+if (!neoVersions[target]) throw new GradleException("Unknown NeoForge target: $target")
+ext.loaderVersion = neoVersions[target]
+ext.loaderMajor = 20
+version = new groovy.json.JsonSlurper().parse(file('../../src/main/resources/fabric.mod.json')).version + '-beta.1'
+base.archivesName = "belediye-neoforge-$target"
+layout.buildDirectory.set(file("build/neo-$target"))
+apply from: '../economy/quotes.gradle'
+useMerchantQuotes(target)
+apply from: 'modern.gradle'
+
+// VM_NEOFORGE_HOME can be a collection of installations, an installation
+// directory, or the official server's libraries directory itself. Avoid silently
+// combining dependencies from different Minecraft versions.
+def configured = providers.gradleProperty('neoRuntime').orElse(providers.environmentVariable('VM_NEOFORGE_HOME'))
+def home = file(configured.getOrElse('.gradle/neo-runtimes'))
+def candidates = [new File(home, "neo-$target/libraries"), new File(home, "$target/libraries"), new File(home,'libraries'), home]
+def runtime = candidates.find { root ->
+    new File(root, "net/neoforged/neoforge/$loaderVersion/neoforge-$loaderVersion-server.jar").isFile()
+}
+if (!runtime) throw new GradleException("Install the official NeoForge $loaderVersion server for Minecraft $target and set VM_NEOFORGE_HOME or -PneoRuntime to its directory. See README.md.")
+def cache = new File(gradle.gradleUserHomeDir, 'caches')
+def clientOverride = providers.gradleProperty('namedClient').orElse(providers.environmentVariable('VM_MOJMAP_CLIENT'))
+def cachedClients = fileTree(new File(cache,'fabric-loom/minecraftMaven/net/minecraft/minecraft-merged')) {
+    include "**/minecraft-merged-${target}-loom.mappings.*.jar"
+    exclude '**/*-sources.jar'
+}
+def client = clientOverride.isPresent() ? file(clientOverride.get()) : (cachedClients.files.size() == 1 ? cachedClients.singleFile : null)
+if (!client?.isFile()) throw new GradleException("Set VM_MOJMAP_CLIENT or -PnamedClient to a Mojang-named $target client jar, or build the Fabric adapter for $target in the same Gradle user home.")
+new java.util.zip.ZipFile(client).withCloseable { zip ->
+    if (!zip.getEntry('net/minecraft/client/Minecraft.class'))
+        throw new GradleException("Expected a client in official Mojang mappings, not an obfuscated or intermediary jar.")
+    def json = zip.getEntry('version.json')
+    if (json && new groovy.json.JsonSlurper().parse(zip.getInputStream(json)).id != target)
+        throw new GradleException("Selected client does not match Minecraft $target")
+}
+def api = new File(runtime,"net/neoforged/neoforge/$loaderVersion/neoforge-$loaderVersion-universal.jar")
+def server = new File(runtime,"net/neoforged/neoforge/$loaderVersion/neoforge-$loaderVersion-server.jar")
+def vanilla = fileTree(dir:runtime,include:["net/minecraft/server/${target}-*/server-${target}-*-srg.jar"]).singleFile
+if (!api.isFile() || !server.isFile()) throw new GradleException("Prepare official NeoForge runtime first for $target")
+def clientClasses = tasks.register('clientClassesOnly',Jar) {
+    archiveFileName = "client-api-${target}.jar"
+    destinationDirectory = layout.buildDirectory.dir('compile-only')
+    from(zipTree(client)) {
+        include 'net/minecraft/client/**/*.class', 'com/mojang/blaze3d/**/*.class', 'com/mojang/realmsclient/**/*.class'
+    }
+}
+// In 20.2 the supplier is private on disk. Mirror just the rule actually published
+// by this version of NeoForge, in a compilation-only directory.
+def atDir = layout.buildDirectory.dir('compile-only/access')
+def desktopAccess = tasks.register('supplierAccess') {
+    inputs.files(api,server,vanilla)
+    outputs.dir(atDir)
+    doLast {
+        String owner='net/minecraft/world/level/block/entity/BlockEntityType'
+        String inner=owner+'$BlockEntitySupplier'
+        new java.util.zip.ZipFile(api).withCloseable { z ->
+            def rules=z.getInputStream(z.getEntry('META-INF/accesstransformer.cfg')).getText('UTF-8').readLines()
+            if (!rules.any { it.trim() == 'public '+inner.replace('/','.') })
+                throw new GradleException("Missing NeoForge supplier access rule")
+        }
+        [owner, inner, owner+'$Builder'].each { path ->
+            byte[] bytes
+            for (def jarFile in [server,vanilla]) {
+                new java.util.zip.ZipFile(jarFile).withCloseable { z ->
+                    def entry=z.getEntry(path+'.class')
+                    if (entry) bytes=z.getInputStream(entry).bytes
+                }
+                if (bytes != null) break
+            }
+            def node = new ClassNode()
+            new ClassReader(bytes).accept(node, 0)
+            def publicAccess = { int flags -> (flags & ~(Opcodes.ACC_PRIVATE | Opcodes.ACC_PROTECTED)) | Opcodes.ACC_PUBLIC }
+            if (path == inner) node.access=publicAccess(node.access)
+            node.innerClasses.findAll { it.name == inner }.each { it.access=publicAccess(it.access) }
+            def writer=new ClassWriter(0)
+            node.accept(writer)
+            def dest = new File(atDir.get().asFile, path+'.class')
+            dest.parentFile.mkdirs()
+            dest.bytes=writer.toByteArray()
+        }
+    }
+}
+repositories {
+    mavenCentral()
+}
+dependencies {
+    if(target=='1.20.2') compileOnly files(desktopAccess)
+    compileOnly files(clientClasses,api,server,vanilla)
+    compileOnly fileTree(dir:runtime,include:['**/*.jar'],exclude:['net/minecraft/**','net/neoforged/neoforge/**'])
+    def glfw = fileTree(dir:new File(cache,'modules-2/files-2.1/org.lwjgl'),include:['lwjgl-glfw/3.3.2/**/lwjgl-glfw-3.3.2.jar'])
+    if (glfw.isEmpty()) compileOnly('org.lwjgl:lwjgl-glfw:3.3.2') { transitive = false }
+    else compileOnly glfw
+    // Only annotations on the pre-mapped vanilla client classes refer to EnvType.
+    compileOnly fileTree(dir:new File(cache,'modules-2/files-2.1/net.fabricmc/fabric-loader/0.15.3'),include:['**/fabric-loader-0.15.3.jar'])
+}
+tasks.withType(JavaCompile).configureEach {
+    options.encoding='UTF-8'
+    options.release=17
+    // The runtime and compiler use the same names, so no SRG refmap is used.
+    options.compilerArgs += ['-proc:none']
+}
+jar {
+    manifest { attributes 'MixinConfigs':'belediye.mixins.json' }
+}
+ext.neoSources = { File output, String game ->
+    def java = new File(output,'java')
+    fileTree(java).matching {include '**/*.java'}.each { src ->
+        String s=src.getText('UTF-8')
+        if (!s.contains('net.minecraftforge.')) return
+        s=s.replace('net.minecraftforge.api.distmarker.', 'net.neoforged.api.distmarker.')
+           .replace('net.minecraftforge.eventbus.api.', 'net.neoforged.bus.api.')
+           .replace('net.minecraftforge.fml.', 'net.neoforged.fml.')
+           .replace('net.minecraftforge.', 'net.neoforged.neoforge.')
+           .replace('MinecraftForge', 'NeoForge')
+        if (src.name == 'ForgeNetwork.java') {
+            s = s.replace('NetworkDirection', 'PlayNetworkDirection')
+                 .replace('context.get().get', 'context.get')
+            if (game == '1.20.4') {
+                s=s.replace('import net.neoforged.neoforge.network.PlayNetworkDirection;', 'import net.minecraft.network.protocol.common.custom.CustomPacketPayload;')
+                   .replace('import net.neoforged.neoforge.network.NetworkRegistry;', 'import net.neoforged.neoforge.network.registration.NetworkRegistry;')
+                   .replace('import net.neoforged.neoforge.network.simple.SimpleChannel;', 'import net.neoforged.neoforge.network.connection.ConnectionPhase;')
+                def from=s.indexOf('    private static final SimpleChannel CHANNEL')
+                def after=s.indexOf('    private static final Map<ResourceLocation, ServerReceiver>')
+                if (from < 0 || after < from) throw new GradleException('Expected simple channel')
+                s=s.substring(0, from)+s.substring(after)
+                from=s.indexOf('    public static void register() {')
+                after=s.indexOf('    /** No retained Netty')
+                if (from < 0 || after < from) throw new GradleException('Expected channel handlers')
+                s=s.substring(0,from)+file('src/neo/payloads.inc').getText('UTF-8')+'\n'+s.substring(after)
+                s=s.replace('CHANNEL.isRemotePresent(connection)', 'NetworkRegistry.getInstance().isConnected(connection, ConnectionPhase.PLAY, Update.ID)')
+                   .replace('CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), new Update(Frame.copy(id, data)));', 'PacketDistributor.PLAYER.with(player).send(new Update(Frame.copy(id, data)));')
+                   .replace('CHANNEL.sendToServer(new Request(Frame.copy(id, data)));', 'PacketDistributor.SERVER.noArg().send(new Request(Frame.copy(id, data)));')
+            }
+        }
+        if (game != '1.20.2' && src.name == 'ForgeDepotCapabilityMixin.java')
+            s = file('src/neo/ForgeDepotCapabilityMixin.java').getText('UTF-8')
+        src.setText(s,'UTF-8')
+    }
+}
+apply from: 'shared.gradle'

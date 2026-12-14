@@ -1,0 +1,190 @@
+plugins {
+    id 'dev.architectury.loom' version '1.3.385'
+}
+
+def target = providers.gradleProperty('mc').getOrElse('1.20')
+def apis = ['1.20':'0.83.0+1.20', '1.20.2':'0.91.6+1.20.2', '1.20.3':'0.91.1+1.20.3', '1.20.4':'0.91.1+1.20.4']
+if (!apis.containsKey(target)) throw new GradleException("Unsupported Minecraft version $target")
+def common = file('../../src/main')
+def metadata = new groovy.json.JsonSlurper().parse(new File(common, 'resources/fabric.mod.json'))
+group = 'tr.belediye'
+version = metadata.version + '-beta.1'
+base.archivesName = "belediye-fabric-$target"
+layout.buildDirectory.set(file("build/$target"))
+apply from: '../economy/quotes.gradle'
+useMerchantQuotes(target)
+def jade = ['1.20':'ahavHbAT', '1.20.2':'1WeR5Hfq', '1.20.3':'dxGKPrkW', '1.20.4':'fNHCa6bl']
+def carry = ['1.20':'Mkla4B3q', '1.20.4':'EvDx8gEe']
+def omitted = carry[target] ? [] : ['CarryDataMixin','CarryPlacementMixin']
+def unifiedGrower = target in ['1.20.3','1.20.4']
+
+repositories {
+    mavenCentral()
+    maven {
+        url 'https://api.modrinth.com/maven'
+        content { includeGroup 'maven.modrinth' }
+    }
+}
+loom {
+    silentMojangMappingsLicense()
+    mixin { defaultRefmapName = 'belediye.refmap.json' }
+}
+// Third-party artifacts can have a header produced by a newer Loom. Only the
+// local API copy omits it. Runtime mods are not rewritten or packed with the port.
+def modApi = { String mod, String id ->
+    def config = configurations.detachedConfiguration(dependencies.create("maven.modrinth:${mod}:${id}"))
+    config.transitive = false
+    def localApi = file(".gradle/compileOnly/${mod}-${id}.jar")
+    localApi.parentFile.mkdirs()
+    ant.zip(destfile: localApi) {
+        zipfileset(src: config.singleFile, excludes: 'META-INF/MANIFEST.MF')
+    }
+    localApi
+}
+def jadeApi = modApi('nvQzSEkH',jade[target])
+def carryApi = carry[target] ? modApi('joEfVgkn',carry[target]) : null
+dependencies {
+    modCompileOnly files(jadeApi)
+    if (carryApi) modCompileOnly files(carryApi)
+    minecraft "com.mojang:minecraft:$target"
+    mappings loom.officialMojangMappings()
+    modImplementation 'net.fabricmc:fabric-loader:0.15.3'
+    modImplementation("net.fabricmc.fabric-api:fabric-api:${apis[target]}") {
+        exclude group: 'net.fabricmc', module: 'fabric-loader'
+    }
+}
+def sources = tasks.register('prepareSources', Sync) {
+    inputs.file(project.buildFile)
+    inputs.property 'minecraftVersion', target
+    from(new File(common, 'java')) {
+        omitted.each { exclude "tr/belediye/mixin/${it}.java" }
+        filesMatching('tr/belediye/client/BelediyeScreen.java') {
+            // 1.20 and its Fabric access widener expose AbstractWidget rendering publicly.
+            filter { line -> line.replace('protected void renderWidget(', 'public void renderWidget(') }
+        }
+        if (target != '1.20') {
+            filesMatching('tr/belediye/client/*Screen.java') {
+                filter { line ->
+                    line.replace('mouseScrolled(double x, double y, double delta)', 'mouseScrolled(double x, double y, double horizontal, double delta)')
+                        .replace('mouseScrolled(double x,double y,double delta)', 'mouseScrolled(double x,double y,double horizontal,double delta)')
+                        .replace('super.mouseScrolled(x, y, delta)', 'super.mouseScrolled(x, y, horizontal, delta)')
+                        .replace('renderBackground(g);', 'renderBackground(g, mouseX, mouseY, delta);')
+                }
+            }
+            filesMatching('tr/belediye/**/*.java') {
+                filter { line ->
+                    // Starting with 1.20.2 a SavedData factory requires a non-null
+                    // data fixer. These files are opaque mod NBT, not vanilla maps.
+                    line.replaceAll(/computeIfAbsent\((\w+)::load,\s*\1::new,/) { original, type ->
+                        "computeIfAbsent(new net.minecraft.world.level.saveddata.SavedData.Factory<${type}>(${type}::new,${type}::load,net.minecraft.util.datafix.DataFixTypes.SAVED_DATA_COMMAND_STORAGE),"
+                    }
+                }
+            }
+            filesMatching('tr/belediye/core/MerchantParcel.java') {
+                filter { line -> line.replace('SuspiciousStewItem.saveMobEffect(stack, MobEffects.NIGHT_VISION, 100)',
+                    'SuspiciousStewItem.saveMobEffects(stack, java.util.List.of(new net.minecraft.world.level.block.SuspiciousEffectHolder.EffectEntry(MobEffects.NIGHT_VISION,100)))') }
+            }
+            filesMatching('tr/belediye/work/MineProducts.java') {
+                filter { line -> line.replace('LootDataType.TABLE.parser().toJsonTree(loot.getLootTable(key),LootTable.class)',
+                    'LootTable.CODEC.encodeStart(com.mojang.serialization.JsonOps.INSTANCE,loot.getLootTable(key)).result().orElseThrow()') }
+            }
+        }
+        if (unifiedGrower) {
+            ['ManagementDesk','TreasuryChest'].each { block ->
+                filesMatching("tr/belediye/${block}.java") {
+                    filter { line ->
+                        if (line.contains('super(BlockBehaviour.Properties.copy(')) {
+                            def defaults = line.replace('super(BlockBehaviour.Properties.copy(', 'this(BlockBehaviour.Properties.ofLegacyCopy(')
+                            return """${defaults}
+    }
+    private static final com.mojang.serialization.MapCodec<${block}> CODEC = simpleCodec(${block}::new);
+    @Override public com.mojang.serialization.MapCodec<${block}> codec() {return CODEC;}
+    private ${block}(BlockBehaviour.Properties props) {
+        super(props);"""
+                        }
+                        line.replace('public void playerWillDestroy(', 'public BlockState playerWillDestroy(')
+                            .replace('super.playerWillDestroy(', 'return super.playerWillDestroy(')
+                    }
+                }
+            }
+            filesMatching('tr/belediye/work/LumberjackJobs.java') {
+                filter { line -> line.replace('new AABB(floor==null?lo:floor.scanLo,(floor==null?hi:floor.scanHi).offset(1,1,1))',
+                    'new AABB(net.minecraft.world.phys.Vec3.atLowerCornerOf(floor==null?lo:floor.scanLo),net.minecraft.world.phys.Vec3.atLowerCornerOf((floor==null?hi:floor.scanHi).offset(1,1,1)))') }
+            }
+            filesMatching('tr/belediye/**/*.java') {
+                filter { line ->
+                    line.replace('AbstractTreeGrower','TreeGrower')
+                        .replace('AbstractMegaTreeGrower','TreeGrower')
+                        .replace('var grower=access.belediye$grower()', 'Object grower=access.belediye$grower()')
+                        .replace('Blocks.GRASS)', 'Blocks.SHORT_GRASS)')
+                }
+            }
+            filesMatching(['tr/belediye/work/GourdCrops.java','tr/belediye/work/FieldBeds.java']) {
+                filter { line ->
+                    if (line.contains('import net.minecraft.world.level.block.StemGrownBlock;') ||
+                        line.contains('Block attached = crop.getAttachedStem();')) return null
+                    line.replace('before.getBlock() instanceof StemGrownBlock', 'StemFruit.isFruit(before)')
+                        .replace('state.getBlock() instanceof StemGrownBlock crop','StemFruit.isFruit(state)')
+                        .replace('stemState.is(attached)', 'StemFruit.matches(stemState,state)')
+                }
+            }
+        }
+    }
+    into layout.buildDirectory.dir('generated/java')
+    filteringCharset = 'UTF-8'
+}
+sourceSets.main.java.srcDir(sources)
+if (unifiedGrower) sourceSets.main.java.srcDir('src/stem/java')
+sourceSets.main.resources.srcDir(new File(common, 'resources'))
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 17
+}
+processResources {
+    inputs.file(project.buildFile)
+    inputs.property 'minecraftVersion', target
+    inputs.property 'modVersion', project.version
+    filesMatching('fabric.mod.json') {
+        filter { line ->
+            line.replace('"minecraft": "1.20.1"', '"minecraft": "' + target + '"')
+                .replace('"version": "' + metadata.version + '"', '"version": "' + project.version + '"')
+        }
+    }
+    filesMatching('belediye.mixins.json') {
+        filter { line ->
+            if (omitted.any { line.contains('"' + it + '"') }) return null
+            unifiedGrower ? line.replace('"CropGrowthMixin",','"AttachedFruitAccess", "CropGrowthMixin",') : line
+        }
+    }
+}
+
+tasks.named('remapJar') {
+    inputs.property 'minecraftVersion', target
+    doLast {
+        def prices = file("../economy/catalogs/${target}.properties")
+        new java.util.zip.ZipFile(archiveFile.get().asFile).withCloseable { jar ->
+            def read = { String path ->
+                def entry = jar.getEntry(path)
+                if (entry == null) throw new GradleException("Missing: $path")
+                jar.getInputStream(entry).withCloseable { it.bytes }
+            }
+            def info = new groovy.json.JsonSlurper().parse(read('fabric.mod.json'))
+            if (info.depends.minecraft != target || info.version != project.version || info.id != 'belediye')
+                throw new GradleException("Unexpected mod metadata for $target")
+            if (!java.util.Arrays.equals(prices.bytes, read('belediye/version-prices.properties')))
+                throw new GradleException("Merchant prices do not match Minecraft $target")
+            if (!java.util.Arrays.equals(file("../economy/rules/${target}.tsv").bytes, read('belediye/production-costs.tsv')))
+                throw new GradleException("Merchant production rules do not match Minecraft $target")
+            read('tr/belediye/core/VersionPrices.class')
+            read('belediye.refmap.json')
+            def mixins = new groovy.json.JsonSlurper().parse(read('belediye.mixins.json'))
+            def original = new groovy.json.JsonSlurper().parse(new File(common,'resources/belediye.mixins.json'))
+            if (unifiedGrower) original.mixins.add(original.mixins.indexOf('CropGrowthMixin'),'AttachedFruitAccess')
+            ['mixins','client'].each { key ->
+                if (mixins[key] != original[key] - omitted) throw new GradleException("Unexpected mixins for $target")
+                mixins[key].each { name -> read("tr/belediye/mixin/${name}.class") }
+            }
+            ['madeni_para','yonetim_masasi'].each { item -> read("data/belediye/recipes/${item}.json") }
+        }
+    }
+}

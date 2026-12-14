@@ -1,0 +1,28 @@
+// The vanilla catalog is selected at build time. Third-party products keep their own namespace.
+ext.useMerchantQuotes = { String target ->
+    def catalog = project.file("../economy/catalogs/" + target + ".properties")
+    def rules = project.file("../economy/rules/" + target + ".tsv")
+    def heat = project.file("../economy/heat/" + target + ".tsv")
+    if (!heat.isFile()) throw new GradleException("Missing furnace inputs for Minecraft " + target)
+    project.sourceSets.main.resources.exclude('belediye/furnace.tsv')
+    if (!rules.isFile()) throw new GradleException("Missing production costs for Minecraft " + target)
+    project.sourceSets.main.resources.exclude('belediye/production-costs.tsv')
+    if (!catalog.isFile()) {
+        throw new GradleException("No reviewed recipe inventory for Minecraft " + target)
+    }
+    project.tasks.named('processResources').configure {
+        inputs.property 'merchantVersion', target
+        from(heat) {
+            into 'belediye'
+            rename { 'furnace.tsv' }
+        }
+        from(rules) {
+            into 'belediye'
+            rename { 'production-costs.tsv' }
+        }
+        from(catalog) {
+            into 'belediye'
+            rename { 'version-prices.properties' }
+        }
+    }
+}

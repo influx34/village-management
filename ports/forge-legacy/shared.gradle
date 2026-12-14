@@ -1,0 +1,168 @@
+def neo=project.hasProperty('neo')
+def target=providers.gradleProperty('mc').getOrElse('1.20')
+def modern=target!='1.20'
+def unifiedGrower=target in ['1.20.3','1.20.4']
+def parentSources=file('../../src/main')
+def major=project.ext.loaderMajor
+def forgeVersion=project.ext.loaderVersion
+// Share one source of truth with Fabric. Only binding code is replaced, never game logic.
+// Fail loudly if the Fabric entry points change, rather than shipping a partial port.
+def shared = layout.buildDirectory.dir('generated/common')
+def prepareCommon = tasks.register('prepareCommon') {
+    inputs.file(project.buildFile)
+    inputs.file('shared.gradle')
+    inputs.file('modern.gradle')
+    if (neo) inputs.dir 'src/neo'
+    inputs.property 'target', target
+    inputs.dir parentSources
+    inputs.dir file('src/main/java')
+    inputs.property 'portVersion', version
+    outputs.dir shared
+    doLast {
+        def output = shared.get().asFile
+        project.sync {
+            from('src/main/java') { into 'java' }
+            from(new File(parentSources, 'resources')) {
+                into 'resources'
+                exclude 'fabric.mod.json'
+            }
+            from(new File(parentSources, 'java')) { spec ->
+                into 'java'
+                filteringCharset = 'UTF-8'
+                filesMatching('tr/belediye/client/BelediyeScreen.java') {
+                    filter { line -> line.replace('protected void renderWidget(', 'public void renderWidget(') }
+                }
+                if (modern) modernSourceRules(spec, target, unifiedGrower)
+            }
+            into output
+        }
+        def adapt = { String text, String start, String after, String replacement ->
+            int left = text.indexOf(start), right = text.indexOf(after, left)
+            if (left < 0 || right < 0 || text.indexOf(start, left+1)>=0)
+                throw new GradleException("Shared loader binding changed: "+start)
+            text.substring(0,left) + replacement + text.substring(right)
+        }
+        fileTree(new File(output, 'java')).matching { include '**/*.java' }.each { f ->
+            String s = f.getText('UTF-8').replace('\r\n','\n')
+            if (!neo && modern && f.name == 'ForgeNetwork.java') {
+                s = s.replace('import net.minecraftforge.network.NetworkRegistry;', 'import net.minecraftforge.network.ChannelBuilder;\nimport net.minecraftforge.network.Channel;')
+                     .replace('import net.minecraftforge.network.simple.SimpleChannel;', 'import net.minecraftforge.network.SimpleChannel;')
+                     .replace('String PROTOCOL = "1";', 'int PROTOCOL = 1;')
+                     .replace('NetworkRegistry.newSimpleChannel(', 'ChannelBuilder.named(')
+                     .replace(', () -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals);', ').networkProtocolVersion(PROTOCOL).acceptedVersions(Channel.VersionTest.exact(PROTOCOL)).simpleChannel();')
+                     .replace('context.get().getSender()', 'context.getSender()')
+                     .replace('context.get().getNetworkManager()', 'context.getConnection()')
+                     .replace('player.connection.connection;', 'player.connection.getConnection();')
+                     .replace('CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), new Update(Frame.copy(id, data)));', 'CHANNEL.send(new Update(Frame.copy(id, data)), PacketDistributor.PLAYER.with(player));')
+                     .replace('CHANNEL.sendToServer(new Request(Frame.copy(id, data)));', 'CHANNEL.send(new Request(Frame.copy(id, data)), PacketDistributor.SERVER.noArg());')
+                f.setText(s, 'UTF-8')
+                return
+            }
+            // Forge replaces the vanilla Container parameter with HopperBlockEntity.
+            // The new method retains its literal name even in the production SRG jar.
+            if (f.name == 'DepotHopperMixin.java') {
+                s = s.replace('@Inject(method="ejectItems",','@Inject(method="ejectItems",remap=false,')
+                     .replace('BlockState state,Container hopper,','BlockState state,HopperBlockEntity hopper,')
+                f.setText(s, 'UTF-8')
+                return
+            }
+            if (!s.contains('net.fabricmc.')) return
+            if (f.name == 'Belediye.java') {
+                s = s.replace('import net.fabricmc.api.ModInitializer;\n','')
+                     .replace('import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents;\n','')
+                     .replace('class Belediye implements ModInitializer', 'class Belediye')
+                     .replace('static final CoinItem COIN = new CoinItem();','static CoinItem COIN;')
+                     .replace('static final ManagementDesk DESK = new ManagementDesk();','static ManagementDesk DESK;')
+                     .replace('static final TreasuryChest TREASURY = new TreasuryChest();','static TreasuryChest TREASURY;')
+                s = adapt(s, '    @Override\n    public void onInitialize()', '        LaborService.register();',
+                        '    public static void registerGameplay() {\n')
+                s = adapt(s, '        var deskId = id("yonetim_masasi");', '        ServerPlayNetworking.registerGlobalReceiver', '')
+            }
+            if (f.name == 'PersonalDepots.java') {
+                s = s.replaceAll('(?m)^import net[.]fabricmc[.]fabric[.]api[.]transfer[.].*;\n','')
+                s = adapt(s,'        ItemStorage.SIDED.registerForBlockEntities','        ServerTickEvents.END_SERVER_TICK.register','')
+            }
+            if (f.name == 'PenInteraction.java') {
+                s = s.replace('import net.fabricmc.fabric.api.event.player.UseEntityCallback;\n','')
+                s = adapt(s, '            // Fabric invokes this callback','            if(action==InteractionResult.PASS && onPass',
+                        '            InteractionResult action=actor.interactOn(animal,InteractionHand.MAIN_HAND);\n')
+            }
+            if (modern && !neo) s = s.replace('net.fabricmc.fabric.api.entity.FakePlayer;', 'tr.belediye.platform.FakePlayer;')
+            else s = s.replace('net.fabricmc.fabric.api.entity.FakePlayer;', 'net.minecraftforge.common.util.FakePlayer;')
+                      .replace('FakePlayer.get(', 'net.minecraftforge.common.util.FakePlayerFactory.get(')
+            def aliases=[
+                ForgeClientHooks: ['ClientModInitializer','ClientTickEvents','ClientPlayConnectionEvents','ScreenEvents','Screens'],
+                ForgeNetwork: ['ServerPlayNetworking','ClientPlayNetworking','PacketByteBufs'],
+                ForgeEvents: ['ServerChunkEvents','ServerEntityEvents','ServerTickEvents','ServerLifecycleEvents','ServerWorldEvents',
+                              'ServerPlayConnectionEvents','UseBlockCallback','PlayerBlockBreakEvents']
+            ]
+            aliases.each { owner,names ->
+                names.each { name ->
+                    s = s.replaceAll('net[.]fabricmc[.](?:[a-z0-9_]+[.])*'+name+'\\b','tr.belediye.platform.'+owner+'.'+name)
+                }
+            }
+            if (s.contains('net.fabricmc.')) throw new GradleException("Unmapped loader reference in "+f.name)
+            f.setText(s, 'UTF-8')
+        }
+        def mixinFile = new File(output, 'resources/belediye.mixins.json')
+        def config = new groovy.json.JsonSlurper().parse(mixinFile)
+        config.minVersion = '0.8'
+        if (neo) {
+            config.remove('refmap')
+            neoSources(output,target)
+        }
+        config.mixins.add('ForgeDepotCapabilityMixin')
+        if (modern) {
+            config.mixins.removeAll(['CarryDataMixin', 'CarryPlacementMixin'])
+            config.client.remove('JadeVillagerProfessionMixin')
+        }
+        if(unifiedGrower) config.mixins.add(config.mixins.indexOf('CropGrowthMixin'), 'AttachedFruitAccess')
+        mixinFile.setText(groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(config)), 'UTF-8')
+    }
+}
+sourceSets.main.java.setSrcDirs([shared.map { it.dir('java') }])
+if (modern && !neo) sourceSets.main.java.srcDir('src/modern/java')
+if (unifiedGrower) sourceSets.main.java.srcDir('../fabric-legacy/src/stem/java')
+sourceSets.main.resources.srcDir(shared.map { it.dir('resources') })
+compileJava.dependsOn prepareCommon
+processResources {
+    dependsOn prepareCommon
+    inputs.property 'portVersion', version
+    inputs.property 'target', target
+    filesMatching('META-INF/mods.toml') {
+        expand(portVersion: project.version, target: target, major: major, nextMajor: major+1, loader: forgeVersion)
+        if (neo) filter { line ->
+            line.replace('modId="forge"', 'modId="neoforge"')
+                .replace('loaderVersion="[' + major + ',' + (major+1) + ')"', 'loaderVersion="[1,)"')
+                .replace('versionRange="[' + forgeVersion + ',' + (major+1) + ')"', 'versionRange="[' + forgeVersion + ']"')
+                .replace('mandatory=true',target == '1.20.4' ? 'type="required"' : 'mandatory=true')
+        }
+    }
+    filesMatching('pack.mcmeta') { expand(target: target, format: modern ? (unifiedGrower ? 22 : 18) : 15) }
+}
+tasks.matching { it.name == 'sourcesJar' }.configureEach { dependsOn prepareCommon }
+
+tasks.named(neo ? 'jar' : 'remapJar') {
+    inputs.property 'target', target
+    doLast {
+        new java.util.zip.ZipFile(archiveFile.get().asFile).withCloseable { jar ->
+            def get = { String path ->
+                def entry = jar.getEntry(path)
+                if (entry == null) throw new GradleException("Missing: $path")
+                jar.getInputStream(entry).withCloseable { it.bytes }
+            }
+            def meta = new String(get('META-INF/mods.toml'), 'UTF-8')
+            if (!meta.contains('versionRange="[' + target + ']"') || !meta.contains('version="' + version + '"'))
+                throw new GradleException("Metadata mismatch: $target")
+            if (!java.util.Arrays.equals(file("../economy/heat/${target}.tsv").bytes, get('belediye/furnace.tsv')) ||
+                !java.util.Arrays.equals(file("../economy/catalogs/${target}.properties").bytes, get('belediye/version-prices.properties')) ||
+                !java.util.Arrays.equals(file("../economy/rules/${target}.tsv").bytes, get('belediye/production-costs.tsv')))
+                throw new GradleException("Economy mismatch: $target")
+            get('tr/belediye/core/VersionPrices.class')
+            if (!neo) get('belediye.refmap.json')
+            def mixins = new groovy.json.JsonSlurper().parse(get('belediye.mixins.json'))
+            ['mixins','client'].each { type -> mixins[type].each { name -> get("tr/belediye/mixin/${name}.class") } }
+            ['madeni_para','yonetim_masasi'].each { item -> get("data/belediye/recipes/${item}.json") }
+        }
+    }
+}

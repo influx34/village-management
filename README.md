@@ -26,6 +26,12 @@ Give villagers paid jobs, watch them work and trade with them in a village econo
 2. Put [Fabric API for 1.20.1](https://modrinth.com/mod/fabric-api/versions?g=1.20.1) and [the mod JAR](https://github.com/influx34/village-management/releases/download/v2.8.0/belediye-fabric-1.20.1-2.8.0.jar) in your instance's `mods` folder. For multiplayer, install both on the server and on every client.
 3. Place the Town Hall Management Desk near adult villagers and right-click it to see who has registered.
 
+### Compatibility betas
+
+The [1.20 compatibility builds](https://github.com/influx34/village-management/releases/tag/v2.8.0-beta.1) target specific Minecraft versions. Choose one file for your exact version and loader. The Forge 1.20.1 file also works with the original NeoForge 47.1.106 loader. Fabric builds require Fabric API.
+
+These builds passed dedicated server checks for new worlds, save and reload, registration, coin storage, merchant pricing and sales. Client rendering, multiplayer sessions and other mod combinations still need broader testing. Try a copy of your world first. See the [build matrix and optional integrations](ports/README.md).
+
 ## Your first day as mayor
 
 Craft the desk at a crafting table. Leave the two spaces beside the copper ingot empty.

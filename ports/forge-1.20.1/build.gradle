@@ -1,0 +1,128 @@
+plugins {
+    id 'dev.architectury.loom' version '1.3.385'
+}
+
+group = 'tr.belediye'
+def parentSources = file('../../src/main')
+def metadata = new groovy.json.JsonSlurper().parse(new File(parentSources, 'resources/fabric.mod.json'))
+version = metadata.version + '-beta.1'
+base.archivesName = 'belediye-forge-1.20.1'
+
+repositories {
+    exclusiveContent {
+        forRepository { maven { url 'https://repo.maven.apache.org/maven2' } }
+        filter { includeGroup 'org.lwjgl' }
+    }
+    mavenCentral()
+    maven { url 'https://maven.minecraftforge.net/' }
+    maven {
+        url 'https://api.modrinth.com/maven'
+        content { includeGroup 'maven.modrinth' }
+    }
+}
+loom {
+    silentMojangMappingsLicense()
+    mixin { defaultRefmapName = 'belediye.refmap.json' }
+    forge {
+        mixinConfig 'belediye.mixins.json'
+    }
+}
+
+dependencies {
+    minecraft 'com.mojang:minecraft:1.20.1'
+    mappings loom.officialMojangMappings()
+    forge 'net.minecraftforge:forge:1.20.1-47.4.10'
+    modCompileOnly('maven.modrinth:joEfVgkn:edGQD16r') { transitive = false }
+    modCompileOnly('maven.modrinth:nvQzSEkH:xJQHCmWJ') { transitive = false }
+}
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 17
+}
+jar {
+    manifest { attributes 'MixinConfigs': 'belediye.mixins.json' }
+}
+
+// Share one source of truth with Fabric. Only binding code is replaced, never game logic.
+// Fail loudly if the Fabric entry points change, rather than shipping a partial port.
+def shared = layout.buildDirectory.dir('generated/common')
+def prepareCommon = tasks.register('prepareCommon') {
+    inputs.dir parentSources
+    inputs.property 'portVersion', version
+    outputs.dir shared
+    doLast {
+        def output = shared.get().asFile
+        project.sync {
+            from parentSources
+            into output
+            exclude 'resources/fabric.mod.json'
+        }
+        def adapt = { String text, String start, String after, String replacement ->
+            int left = text.indexOf(start), right = text.indexOf(after, left)
+            if (left < 0 || right < 0 || text.indexOf(start, left+1)>=0)
+                throw new GradleException("Shared loader binding changed: "+start)
+            text.substring(0,left) + replacement + text.substring(right)
+        }
+        fileTree(new File(output, 'java')).matching { include '**/*.java' }.each { f ->
+            String s = f.getText('UTF-8').replace('\r\n','\n')
+            // Forge replaces the vanilla Container parameter with HopperBlockEntity.
+            // The new method retains its literal name even in the production SRG jar.
+            if (f.name == 'DepotHopperMixin.java') {
+                s = s.replace('@Inject(method="ejectItems",','@Inject(method="ejectItems",remap=false,')
+                     .replace('BlockState state,Container hopper,','BlockState state,HopperBlockEntity hopper,')
+                f.setText(s, 'UTF-8')
+                return
+            }
+            if (!s.contains('net.fabricmc.')) return
+            if (f.name == 'Belediye.java') {
+                s = s.replace('import net.fabricmc.api.ModInitializer;\n','')
+                     .replace('import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents;\n','')
+                     .replace('class Belediye implements ModInitializer', 'class Belediye')
+                     .replace('static final CoinItem COIN = new CoinItem();','static CoinItem COIN;')
+                     .replace('static final ManagementDesk DESK = new ManagementDesk();','static ManagementDesk DESK;')
+                     .replace('static final TreasuryChest TREASURY = new TreasuryChest();','static TreasuryChest TREASURY;')
+                s = adapt(s, '    @Override\n    public void onInitialize()', '        LaborService.register();',
+                        '    public static void registerGameplay() {\n')
+                s = adapt(s, '        var deskId = id("yonetim_masasi");', '        ServerPlayNetworking.registerGlobalReceiver', '')
+            }
+            if (f.name == 'PersonalDepots.java') {
+                s = s.replaceAll('(?m)^import net[.]fabricmc[.]fabric[.]api[.]transfer[.].*;\n','')
+                s = adapt(s,'        ItemStorage.SIDED.registerForBlockEntities','        ServerTickEvents.END_SERVER_TICK.register','')
+            }
+            if (f.name == 'PenInteraction.java') {
+                s = s.replace('import net.fabricmc.fabric.api.event.player.UseEntityCallback;\n','')
+                s = adapt(s, '            // Fabric invokes this callback','            if(action==InteractionResult.PASS && onPass',
+                        '            InteractionResult action=actor.interactOn(animal,InteractionHand.MAIN_HAND);\n')
+            }
+            s = s.replace('net.fabricmc.fabric.api.entity.FakePlayer;', 'net.minecraftforge.common.util.FakePlayer;')
+                 .replace('FakePlayer.get(', 'net.minecraftforge.common.util.FakePlayerFactory.get(')
+            def aliases=[
+                ForgeClientHooks: ['ClientModInitializer','ClientTickEvents','ClientPlayConnectionEvents','ScreenEvents','Screens'],
+                ForgeNetwork: ['ServerPlayNetworking','ClientPlayNetworking','PacketByteBufs'],
+                ForgeEvents: ['ServerChunkEvents','ServerEntityEvents','ServerTickEvents','ServerLifecycleEvents','ServerWorldEvents',
+                              'ServerPlayConnectionEvents','UseBlockCallback','PlayerBlockBreakEvents']
+            ]
+            aliases.each { owner,names ->
+                names.each { name ->
+                    s = s.replaceAll('net[.]fabricmc[.](?:[a-z0-9_]+[.])*'+name+'\\b','tr.belediye.platform.'+owner+'.'+name)
+                }
+            }
+            if (s.contains('net.fabricmc.')) throw new GradleException("Unmapped loader reference in "+f.name)
+            f.setText(s, 'UTF-8')
+        }
+        def mixinFile = new File(output, 'resources/belediye.mixins.json')
+        def config = new groovy.json.JsonSlurper().parse(mixinFile)
+        config.minVersion = '0.8'
+        config.mixins.add('ForgeDepotCapabilityMixin')
+        mixinFile.setText(groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(config)), 'UTF-8')
+    }
+}
+sourceSets.main.java.srcDir(shared.map { it.dir('java') })
+sourceSets.main.resources.srcDir(shared.map { it.dir('resources') })
+compileJava.dependsOn prepareCommon
+processResources {
+    dependsOn prepareCommon
+    inputs.property 'portVersion', version
+    filesMatching('META-INF/mods.toml') { expand(portVersion: project.version) }
+}
+tasks.matching { it.name == 'sourcesJar' }.configureEach { dependsOn prepareCommon }

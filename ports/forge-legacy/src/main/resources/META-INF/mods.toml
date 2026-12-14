@@ -1,0 +1,24 @@
+modLoader="javafml"
+loaderVersion="[${major},${nextMajor})"
+license="All Rights Reserved"
+
+[[mods]]
+modId="belediye"
+version="${portVersion}"
+displayName="Village Management"
+logoFile="assets/belediye/icon.png"
+description='''Manage seven village professions, pay for shifts and trade with villagers in a shared local economy. Includes English and Turkish menus.'''
+
+[[dependencies.belediye]]
+modId="minecraft"
+mandatory=true
+versionRange="[${target}]"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.belediye]]
+modId="forge"
+mandatory=true
+versionRange="[${loader},${nextMajor})"
+ordering="NONE"
+side="BOTH"

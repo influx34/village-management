@@ -1,0 +1,73 @@
+// Version-specific vanilla changes, kept in step with the Fabric adapter.
+ext.modernSourceRules = { org.gradle.api.file.CopySpec spec, String target, boolean unifiedGrower ->
+    spec.with {
+        ['CarryDataMixin','CarryPlacementMixin','JadeVillagerProfessionMixin'].each { exclude "tr/belediye/mixin/${it}.java" }
+        if (target != '1.20') {
+            filesMatching('tr/belediye/client/*Screen.java') {
+                filter { line ->
+                    line.replace('mouseScrolled(double x, double y, double delta)', 'mouseScrolled(double x, double y, double horizontal, double delta)')
+                        .replace('mouseScrolled(double x,double y,double delta)', 'mouseScrolled(double x,double y,double horizontal,double delta)')
+                        .replace('super.mouseScrolled(x, y, delta)', 'super.mouseScrolled(x, y, horizontal, delta)')
+                        .replace('renderBackground(g);', 'renderBackground(g, mouseX, mouseY, delta);')
+                }
+            }
+            filesMatching('tr/belediye/**/*.java') {
+                filter { line ->
+                    // Starting with 1.20.2 a SavedData factory requires a non-null
+                    // data fixer. These files are opaque mod NBT, not vanilla maps.
+                    line.replaceAll(/computeIfAbsent\((\w+)::load,\s*\1::new,/) { original, type ->
+                        "computeIfAbsent(new net.minecraft.world.level.saveddata.SavedData.Factory<${type}>(${type}::new,${type}::load,net.minecraft.util.datafix.DataFixTypes.SAVED_DATA_COMMAND_STORAGE),"
+                    }
+                }
+            }
+            filesMatching('tr/belediye/core/MerchantParcel.java') {
+                filter { line -> line.replace('SuspiciousStewItem.saveMobEffect(stack, MobEffects.NIGHT_VISION, 100)',
+                    'SuspiciousStewItem.saveMobEffects(stack, java.util.List.of(new net.minecraft.world.level.block.SuspiciousEffectHolder.EffectEntry(MobEffects.NIGHT_VISION,100)))') }
+            }
+            filesMatching('tr/belediye/work/MineProducts.java') {
+                filter { line -> line.replace('LootDataType.TABLE.parser().toJsonTree(loot.getLootTable(key),LootTable.class)',
+                    'LootTable.CODEC.encodeStart(com.mojang.serialization.JsonOps.INSTANCE,loot.getLootTable(key)).result().orElseThrow()') }
+            }
+        }
+        if (unifiedGrower) {
+            ['ManagementDesk','TreasuryChest'].each { block ->
+                filesMatching("tr/belediye/${block}.java") {
+                    filter { line ->
+                        if (line.contains('super(BlockBehaviour.Properties.copy(')) {
+                            def defaults = line.replace('super(BlockBehaviour.Properties.copy(', 'this(BlockBehaviour.Properties.ofLegacyCopy(')
+                            return """${defaults}
+    }
+    private static final com.mojang.serialization.MapCodec<${block}> CODEC = simpleCodec(${block}::new);
+    @Override public com.mojang.serialization.MapCodec<${block}> codec() {return CODEC;}
+    private ${block}(BlockBehaviour.Properties props) {
+        super(props);"""
+                        }
+                        line.replace('public void playerWillDestroy(', 'public BlockState playerWillDestroy(')
+                            .replace('super.playerWillDestroy(', 'return super.playerWillDestroy(')
+                    }
+                }
+            }
+            filesMatching('tr/belediye/work/LumberjackJobs.java') {
+                filter { line -> line.replace('new AABB(floor==null?lo:floor.scanLo,(floor==null?hi:floor.scanHi).offset(1,1,1))',
+                    'new AABB(net.minecraft.world.phys.Vec3.atLowerCornerOf(floor==null?lo:floor.scanLo),net.minecraft.world.phys.Vec3.atLowerCornerOf((floor==null?hi:floor.scanHi).offset(1,1,1)))') }
+            }
+            filesMatching('tr/belediye/**/*.java') {
+                filter { line ->
+                    line.replace('AbstractTreeGrower','TreeGrower')
+                        .replace('AbstractMegaTreeGrower','TreeGrower')
+                        .replace('var grower=access.belediye$grower()', 'Object grower=access.belediye$grower()')
+                        .replace('Blocks.GRASS)', 'Blocks.SHORT_GRASS)')
+                }
+            }
+            filesMatching(['tr/belediye/work/GourdCrops.java','tr/belediye/work/FieldBeds.java']) {
+                filter { line ->
+                    if (line.contains('import net.minecraft.world.level.block.StemGrownBlock;') ||
+                        line.contains('Block attached = crop.getAttachedStem();')) return null
+                    line.replace('before.getBlock() instanceof StemGrownBlock', 'StemFruit.isFruit(before)')
+                        .replace('state.getBlock() instanceof StemGrownBlock crop','StemFruit.isFruit(state)')
+                        .replace('stemState.is(attached)', 'StemFruit.matches(stemState,state)')
+                }
+            }
+        }
+    }
+}
