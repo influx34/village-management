@@ -44,6 +44,15 @@ Jade adds profession and wealth information. With Carry On installed, assigned c
 
 The optional mod builds tested on 26.1 and 26.1.1 require newer loader APIs. Use the base mod alone on those versions.
 
+### Minecraft 1.21 to 1.21.11
+
+[Download Village Management 2.8.0 for Minecraft 1.21.x](https://github.com/influx34/village-management/releases/tag/v2.8.0-mc1.21.x). Choose the exact Minecraft version and loader. Use Java 21 and the same JAR on both sides. Back up your world first.
+
+* Fabric requires the matching Fabric API. Use Fabric Loader 0.20.1 for the newer builds.
+* NeoForge covers all twelve versions. Forge skips 1.21.2 because there is no Forge build for it.
+* On dedicated servers, leave out Jade 16.0.0 on Fabric 1.21.2 and Jade 16.0.1 on NeoForge 1.21.2. Both tried to load client classes during startup. The same issue affected Carry On on Forge 1.21.3.
+* On Forge 51.0.33 for 1.21, the configuration watcher can keep Java running after the world has saved. Our clean shutdown tests used Forge's generated `forge-server.toml` in `defaultconfigs` before creating the world.
+
 ### Compatibility betas
 
 The [1.20 compatibility builds](https://github.com/influx34/village-management/releases/tag/v2.8.0-beta.1) target specific Minecraft versions. Choose one file for your exact version and loader. The Forge 1.20.1 file also works with the original NeoForge 47.1.106 loader. Fabric builds require Fabric API.

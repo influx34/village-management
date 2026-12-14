@@ -8,7 +8,7 @@ if (!apis.containsKey(target)) throw new GradleException("Unsupported Minecraft 
 def common = file('../../src/main')
 def metadata = new groovy.json.JsonSlurper().parse(new File(common, 'resources/fabric.mod.json'))
 group = 'tr.belediye'
-version = metadata.version + '-beta.1'
+version = metadata.version
 base.archivesName = "belediye-fabric-$target"
 layout.buildDirectory.set(file("build/$target"))
 apply from: '../economy/quotes.gradle'
@@ -216,7 +216,7 @@ tasks.named('remapJar') {
             original.client.add(original.client.indexOf('WorkerArmsModelMixin'),'WorkerVisualMixin')
             if (unifiedGrower) original.mixins.add(original.mixins.indexOf('CropGrowthMixin'),'AttachedFruitAccess')
             ['mixins','client'].each { key ->
-                if (mixins[key] != original[key] - omitted) throw new GradleException("Unexpected mixins for $target")
+                if (mixins[key].findAll { !it.startsWith("Optional") } != original[key] - omitted) throw new GradleException("Unexpected mixins for $target")
                 mixins[key].each { name -> read("tr/belediye/mixin/${name}.class") }
             }
             ['madeni_para','yonetim_masasi'].each { item -> read("data/belediye/recipe/${item}.json") }
@@ -225,3 +225,6 @@ tasks.named('remapJar') {
         }
     }
 }
+
+ext.bridgeTarget=target
+apply from: '../optional/integrations.gradle'
