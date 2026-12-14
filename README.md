@@ -26,6 +26,12 @@ Give villagers paid jobs, watch them work and trade with them in a village econo
 2. Put [Fabric API for 1.20.1](https://modrinth.com/mod/fabric-api/versions?g=1.20.1) and [the mod JAR](https://github.com/influx34/village-management/releases/download/v2.8.0/belediye-fabric-1.20.1-2.8.0.jar) in your instance's `mods` folder. For multiplayer, install both on the server and on every client.
 3. Place the Town Hall Management Desk near adult villagers and right-click it to see who has registered.
 
+### Fabric 26.x
+
+[Download Village Management 2.8.0 for Fabric 26.1 through 26.4](https://github.com/influx34/village-management/releases/tag/v2.8.0-fabric-26.1-26.4). Choose the exact Minecraft version on both sides. Install Java 25, Fabric Loader 0.20.1 and the matching Fabric API. Back up the world before upgrading.
+
+Jade adds profession and wealth information. With Carry On installed, assigned chests keep their worker after relocation. Carry On was tested through 26.3. On 26.4 only the Jade integration is included.
+
 ### Compatibility betas
 
 The [1.20 compatibility builds](https://github.com/influx34/village-management/releases/tag/v2.8.0-beta.1) target specific Minecraft versions. Choose one file for your exact version and loader. The Forge 1.20.1 file also works with the original NeoForge 47.1.106 loader. Fabric builds require Fabric API.

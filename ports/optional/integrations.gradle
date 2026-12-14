@@ -1,0 +1,50 @@
+def mc=project.ext.bridgeTarget
+def loader=project.hasProperty('neo')?'neoforge':projectDir.name.split('-')[0]
+if(loader=='neo')loader='neoforge'
+def folder=file('../optional')
+def features=new File(folder,'support.tsv').readLines('UTF-8').findAll { it.startsWith(mc+'\t'+loader+'\t') }.collect{it.split('\t')[2]}
+if(!features)return
+def jade='jade' in features
+def carry='carry-on' in features
+def legacy=carry && mc in ['1.17.1','1.18.2']
+def added=carry?(legacy ? ['OptionalLegacyCarry'] : ['OptionalCarryData','OptionalPlacement']):[]
+def client=jade ? ['OptionalJade'] : []
+def files=(added+client+['OptionalHooks']).collect{it+'.java'}
+def src=tasks.register('optionalSources',Sync) {
+    inputs.file(new File(folder,'integrations.gradle'))
+    inputs.file(new File(folder,'support.tsv'))
+    inputs.property('game',mc)
+    from(folder) {
+        include files
+        filteringCharset='UTF-8'
+        filter { String line ->
+            if(mc.startsWith('1.19.'))line=line.replace('player.serverLevel()', 'player.getLevel()')
+            if(mc.startsWith('26.') || mc in ['1.21.6','1.21.7','1.21.8','1.21.9','1.21.10','1.21.11'])
+                line=line.replace('player.serverLevel()','player.level()')
+            if(loader=='forge' && mc in ['1.17.1','1.18','1.18.1','1.18.2'])
+                line=line.replace('Lsnownee/jade/api/', 'Lmcp/mobius/waila/api/')
+            return line
+        }
+    }
+    into(layout.buildDirectory.dir('generated/optional'))
+}
+sourceSets.main.java.srcDir(src)
+tasks.named('processResources') {
+    inputs.property('optionalIntegrations',features)
+    inputs.file(new File(folder,'integrations.gradle'))
+    doLast {
+        def json=new File(destinationDir,'belediye.mixins.json')
+        def cfg=new groovy.json.JsonSlurper().parse(json)
+        cfg.mixins=(cfg.mixins+added).unique()
+        cfg.client=(cfg.client+client).unique()
+        json.setText(groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(cfg))+'\n','UTF-8')
+    }
+}
+
+
+// A previous test build may leave probe classes in Gradle's shared output.
+if (!project.hasProperty('vmProbe')) {
+    tasks.withType(org.gradle.jvm.tasks.Jar).configureEach {
+        exclude 'tr/belediye/core/QuickSaleProbe*.class', 'tr/belediye/core/QuickSaleCheck*.class', 'tr/belediye/work/OreXpCheck*.class'
+    }
+}

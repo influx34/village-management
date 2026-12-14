@@ -22,6 +22,6 @@ from the running world for sleep and irrigation decisions. The sleep
 guard applies only to registered villagers. Saved records use their
 world's registry provider and retain the original data keys.
 
-These experimental builds omit optional Jade and Carry On hooks.
+Jade and Carry On are optional. The integration preserves assigned chest owners when Carry On moves a chest.
 Use a copy of your save when testing. A restart on one game version
 does not establish compatibility across Minecraft world upgrades.
