@@ -32,6 +32,18 @@ Give villagers paid jobs, watch them work and trade with them in a village econo
 
 Jade adds profession and wealth information. With Carry On installed, assigned chests keep their worker after relocation. Carry On was tested through 26.3. On 26.4 only the Jade integration is included.
 
+### Forge and NeoForge 26.x
+
+[Download Village Management 2.8.0 for Forge and NeoForge](https://github.com/influx34/village-management/releases/tag/v2.8.0-forge-neoforge-26.1-26.4). Use Java 25 and install the same file on both sides. Match the loader and the exact Minecraft version. Back up your world before upgrading.
+
+| Minecraft | Optional integrations on Forge | Optional integrations on NeoForge |
+| --- | --- | --- |
+| 26.1 and 26.1.1 | None | None |
+| 26.1.2, 26.2 and 26.3 | Carry On | Carry On and Jade |
+| 26.4 | None | Jade |
+
+The optional mod builds tested on 26.1 and 26.1.1 require newer loader APIs. Use the base mod alone on those versions.
+
 ### Compatibility betas
 
 The [1.20 compatibility builds](https://github.com/influx34/village-management/releases/tag/v2.8.0-beta.1) target specific Minecraft versions. Choose one file for your exact version and loader. The Forge 1.20.1 file also works with the original NeoForge 47.1.106 loader. Fabric builds require Fabric API.
