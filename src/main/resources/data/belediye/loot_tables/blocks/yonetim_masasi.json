@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "belediye:yonetim_masasi",
+          "functions": [{
+            "function": "minecraft:copy_nbt",
+            "source": "block_entity",
+            "ops": [{"source": "DeskId", "target": "BlockEntityTag.DeskId", "op": "replace"}]
+          }]
+        }
+      ],
+      "conditions": [
+        {
+          "condition": "minecraft:survives_explosion"
+        }
+      ]
+    }
+  ]
+}

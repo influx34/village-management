@@ -1,0 +1,97 @@
+package tr.belediye.core;
+
+import tr.belediye.VillageText;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+import java.util.Objects;
+import java.util.Set;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
+import tr.belediye.CoinItem;
+
+final class MerchantSales {
+    static void openDay(VillageData data,VillageData.Resident trader,long day) {
+        if(day<=trader.stockDay) return;
+        trader.stock.clearContent();
+        trader.stockDay=day;
+        data.setDirty();
+    }
+    private static int space(VillageData.Resident trader,ItemStack incoming) {
+        int space=0;
+        for(int i=0;i<trader.stock.getContainerSize();i++) {
+            var stored=trader.stock.getItem(i);
+            if(stored.isEmpty()) space+=incoming.getMaxStackSize();
+            else if(ItemStack.isSameItemSameTags(stored,incoming)) space+=stored.getMaxStackSize()-stored.getCount();
+        }
+        return space;
+    }
+    private static String selection(int slot,ItemStack stack) {
+        return slot+":"+stack.getCount()+":"+Objects.hashCode(stack.getTag());
+    }
+
+    static JsonArray view(ServerPlayer player,VillageData data,VillageData.Resident trader) {
+        JsonArray rows=new JsonArray();
+        long day=VillagePrices.today(player.serverLevel().getServer());
+        openDay(data,trader,day);
+        Set<String> known=data.discoveries.getOrDefault(trader.hall,Set.of());
+        var bag=player.getInventory().items;
+        for(int slot=0;slot<bag.size();slot++) {
+            var stack=bag.get(slot);
+            String id=TradeCatalog.id(stack.getItem());
+            if(stack.isEmpty() || !known.contains(id)) continue;
+            var offer=VillageCatalog.offer(id);
+            if(offer==null) continue;
+            var row=new JsonObject();
+            row.addProperty("id",id);
+            VillageText.itemLabel(row,stack);
+            int unit=data.market.unit(trader.hall,offer,day);
+            row.addProperty("selection",selection(slot,stack)+":"+unit);
+            row.addProperty("room",space(trader,stack));
+            row.addProperty("count",Math.min(stack.getCount(),offer.count()));
+            row.addProperty("unit",unit);
+            if(stack.getMaxDamage()>0) {
+                row.addProperty("durability",stack.getMaxDamage());
+                row.addProperty("remaining",Math.max(0,stack.getMaxDamage()-stack.getDamageValue()));
+            }
+            rows.add(row);
+        }
+        return rows;
+    }
+
+    static String sell(ServerPlayer player,VillageData data,VillageData.Resident trader,String id,String terms) {
+        if(trader.role!=VillageCatalog.Role.MERCHANT || trader.hall.isEmpty()) return "Kayıtlı bir tüccarla konuş.";
+        if(!data.discoveries.getOrDefault(trader.hall,Set.of()).contains(id)) return "Ürün henüz keşfedilmedi.";
+        var offer=VillageCatalog.offer(id);
+        if(offer==null) return "Bu ürün katalogda yok.";
+        var fields=terms.split(":",-1);
+        if(fields.length!=5) return "Satış seçimi geçersiz.";
+        int slot,quantity;
+        try {slot=Integer.parseInt(fields[0]);quantity=Integer.parseInt(fields[4]);}
+        catch(NumberFormatException invalid){return "Satış adedi veya yuva geçersiz.";}
+        var inv=player.getInventory();
+        if(slot<0 || slot>=inv.items.size()) return "Envanter yuvası geçersiz.";
+        var stack=inv.items.get(slot);
+        long day=VillagePrices.today(player.serverLevel().getServer());
+        openDay(data,trader,day);
+        int unit=data.market.unit(trader.hall,offer,day);
+        if(!stack.is(offer.item()) || quantity<1 || quantity>Math.min(stack.getCount(),offer.count())
+                || !terms.equals(selection(slot,stack)+":"+unit+":"+quantity)) return "Envanter veya fiyat değişti. Ürünü tekrar seç.";
+        if(space(trader,stack)<quantity) return "Envanterimde bu kadar yer yok. Yarın tekrar gel.";
+        int durability=stack.getMaxDamage();
+        long payout=VillageCatalog.resalePayout(unit,quantity,durability-stack.getDamageValue(),durability);
+        long funds=trader.wallet.cash.get(VillageEconomy.Coin.MINT);
+        if(funds==0 || funds<payout) return "Param yetmiyor. Bakiyem: "+funds+" madeni para.";
+        var sold=inv.removeItem(slot,quantity);
+        if(payout>0 && !CoinItem.credit(player,payout)) {
+            if(inv.getItem(slot).isEmpty()) inv.setItem(slot,sold); else inv.getItem(slot).grow(quantity);
+            inv.setChanged();
+            return "Ödeme için envanterinde bir yuva aç.";
+        }
+        trader.wallet.cash.add(VillageEconomy.Coin.MINT,-payout);
+        trader.stock.addItem(sold);
+        data.market.trade(trader.hall,offer,day,-quantity);
+        data.setDirty();inv.setChanged();
+        return quantity+" adet satıldı. Ödeme: "+payout+" madeni para.";
+    }
+}

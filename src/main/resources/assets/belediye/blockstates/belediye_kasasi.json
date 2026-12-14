@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "belediye:block/belediye_kasasi"
+    },
+    "facing=east": {
+      "model": "belediye:block/belediye_kasasi",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "belediye:block/belediye_kasasi",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "belediye:block/belediye_kasasi",
+      "y": 270
+    }
+  }
+}

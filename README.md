@@ -1,0 +1,85 @@
+<p align="center">
+  <img src="docs/images/logo.png" width="126" height="126" alt="Village Management">
+</p>
+
+<h1 align="center">Village Management</h1>
+<p align="center">
+  Minecraft Java 1.20.1 &nbsp; · &nbsp; Fabric &nbsp; · &nbsp; English &amp; Turkish
+</p>
+<p align="center">
+  <a href="https://github.com/influx34/village-management/releases/tag/v2.7.0"><strong>Download 2.7.0</strong></a>
+  &nbsp; · &nbsp; <a href="https://www.curseforge.com/minecraft/mc-mods/village-management">CurseForge</a>
+  &nbsp; · &nbsp; <a href="#build-from-source">Build from source</a>
+</p>
+
+Give villagers paid jobs, watch them work and trade with them in a village economy where prices respond to supply and demand.
+
+![A fisherman on the village pier looking out over a mountain lake](docs/images/01-Fisherman.jpg)
+
+> [!IMPORTANT]
+> **Back up your world before installing.** Village Management replaces vanilla professions and trades when adult villagers load, even before you place a desk. Try the mod in a new world first.
+
+## Play
+
+1. Use Minecraft Java Edition 1.20.1 with Java 17 and [Fabric Loader](https://fabricmc.net/use/installer/) 0.15.3 or later.
+2. Put [Fabric API for 1.20.1](https://modrinth.com/mod/fabric-api/versions?g=1.20.1) and [the mod JAR](https://github.com/influx34/village-management/releases/download/v2.7.0/belediye-fabric-1.20.1-2.7.0.jar) in your instance's `mods` folder. For multiplayer, install both on the server and on every client.
+3. Place the Town Hall Management Desk near adult villagers and right-click it to see who has registered.
+
+## Your first day as mayor
+
+Craft the desk at a crafting table. Leave the two spaces beside the copper ingot empty.
+
+| Left | Center | Right |
+| :---: | :---: | :---: |
+| Book | Book | Book |
+| | Copper ingot | |
+| Chest | Chest | Chest |
+
+Craft another copper ingot into **100 coins**. Give a farmer a hoe, a bucket and a pickaxe. Mark a field, assign a chest, supply seeds and pay for a shift. Watch the farmer bring water, prepare the soil, plant seeds and deliver the harvest.
+
+If work stops, open **Town Hall → Work status**. It shows the last task, the current goal and what the villager needs.
+
+![The English Town Hall menu with work status, treasury, discovery log and job assignment](docs/images/08-Town-Hall.png)
+
+## Seven professions
+
+**Fishermen** look for open water near their assigned chests and bring back the catch. The other six professions have their own tools, work routines and ways to earn money.
+
+| Farmer | Lumberjack |
+| :--- | :--- |
+| ![Farmer tending the fields](docs/images/02-Farmer.jpg) | ![Lumberjack cutting a cherry tree](docs/images/03-Lumberjack.jpg) |
+| Farmers irrigate the soil, plant seeds and harvest ripe crops in the area you mark. | Lumberjacks cut trees in their work area and can replant saplings after the harvest. |
+
+| Miner | Shepherd |
+| :--- | :--- |
+| ![Miner at a coal seam](docs/images/04-Miner.jpg) | ![Shepherd in a sheep pen](docs/images/05-Shepherd.jpg) |
+| Choose which materials the miner brings back from the mine. | Shepherds shear sheep and breed animals up to the herd size you set. |
+
+| Merchant | Librarian |
+| :--- | :--- |
+| ![Merchant at the village market](docs/images/06-Merchant.jpg) | ![Librarian at the lectern](docs/images/07-Librarian.jpg) |
+| Order goods from the village discovery log or sell items directly to a merchant. Villagers also post personal requests at the desk. | Librarians offer enchanted books and unlock higher enchantment levels as they gain experience. |
+
+*Screenshots captured in Minecraft with Complementary Reimagined shaders. Villagers were positioned for the photos. The decorated village and market stall are part of the showcase world.*
+
+## What's new in 2.7.0
+
+Each player sees menus and work reports in their own Minecraft language, with English as the fallback. New villagers draw names from 64 name pools. Children inherit a surname from one parent. Existing names and the internal mod ID `belediye` are preserved.
+
+## Build from source
+
+Use **JDK 17**. The Gradle 8.1 wrapper downloads the build tools on first use.
+
+```sh
+git clone https://github.com/influx34/village-management.git
+cd village-management
+./gradlew build
+```
+
+On Windows, run `.\gradlew.bat build` in PowerShell. The output is `build/libs/belediye-fabric-1.20.1-2.7.0.jar`.
+
+The build checks the SHA-256 hashes of two optional integrations, [Carry On 2.1.2.7](https://modrinth.com/mod/carry-on/version/Mkla4B3q) and [Jade 11.13.3](https://modrinth.com/mod/jade/version/ahavHbAT). Gradle resolves them from Modrinth. You can also put the original files in `libs/` under their published filenames. Neither mod is bundled in the release.
+
+## License
+
+[All Rights Reserved](LICENSE.md). The Gradle Wrapper and external dependencies retain their own licenses.

@@ -1,0 +1,45 @@
+{
+  "required": true,
+  "package": "tr.belediye.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "refmap": "belediye.refmap.json",
+  "mixins": [
+    "VillagerMixin",
+    "BedUseMixin",
+    "BedClaimMixin",
+    "ResidentConversationMixin",
+    "MunicipalAccessMixin",
+    "ResidentInventoryMixin",
+    "DepotChestMixin",
+    "CarryDataMixin",
+    "CarryPlacementMixin",
+    "DepotHopperMixin",
+    "FishingHookAccess",
+    "OreExperienceAccess",
+    "CropGrowthMixin",
+    "VillagerFarmlandMixin",
+    "FarmlandDamageMixin",
+    "PlayerSeedMixin",
+    "LumberjackLeavesMixin",
+    "LumberjackDropsMixin",
+    "PlacedLogMixin",
+    "ChangedLogMixin",
+    "GrownTreeMixin",
+    "SaplingGrowthMixin",
+    "SaplingGrowerAccess",
+    "TreeFeatureAccess",
+    "MegaTreeFeatureAccess",
+    "CoinPickupMixin",
+    "CoinQuickMoveMixin"
+  ],
+  "client": [
+    "JadeVillagerProfessionMixin",
+    "WorkerArmsModelMixin",
+    "WorkerHandLayerMixin",
+    "VillagerOutfitLayerMixin",
+    "CoinCountMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

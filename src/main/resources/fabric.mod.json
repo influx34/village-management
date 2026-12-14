@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "id": "belediye",
+  "version": "2.7.0",
+  "name": "Village Management",
+  "icon": "assets/belediye/icon.png",
+  "license": "All Rights Reserved",
+  "description": "Manage seven village professions, pay for shifts and trade with villagers in a shared local economy. Includes English and Turkish menus.",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "tr.belediye.Belediye"
+    ],
+    "client": [
+      "tr.belediye.client.BelediyeClient"
+    ]
+  },
+  "mixins": [
+    "belediye.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=0.15.3",
+    "minecraft": "1.20.1",
+    "java": ">=17",
+    "fabric-api": "*"
+  }
+}
