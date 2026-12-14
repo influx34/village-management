@@ -46,6 +46,8 @@ For [1.21.4](fabric-1214/README.md), use Gradle 8.11.1 and Java 21. This build i
 
 For [1.21.5](fabric-1215/README.md), use Gradle 8.12.1 and Java 21. The adapter handles the revised saved data and registry APIs, including older worker tools and inventory data.
 
+For [1.21.6 through 1.21.8](fabric-1216/README.md), use Gradle 8.12.1 and Java 21. The new storage adapter preserves worker equipment, merchant stock and inventory slots across restarts.
+
 ## Additional Forge and NeoForge builds
 
 The [Forge adapter for Minecraft 1.17.1 and 1.18.x](forge-pre119/README.md) uses Java 17. The [NeoForge adapter for 1.20.5 and 1.20.6](neo-components/README.md) uses Java 21 and the matching NeoForge server libraries. Minecraft 1.20.5 was tested with NeoForge 20.5.21-beta.
@@ -55,5 +57,7 @@ The [Forge 1.20.6](forge-components/README.md) and [NeoForge 1.21 and 1.21.1](ne
 For [Forge 1.21 and 1.21.1](forge-121/README.md), [Forge 1.21.3 and 1.21.4](forge-1213/README.md) and [NeoForge 1.21.2 through 1.21.4](neo-1212/README.md), use Java 21 and Gradle 8.7. Starting with 1.21.2, villager outfits and work animations use the new render state. Select a file built for your exact Minecraft version and loader.
 
 The Minecraft 1.21.5 builds for [Forge](forge-1215/README.md) and [NeoForge](neo-1215/README.md) use Java 21, Gradle 8.7 and the shared 1.21.5 adapter. Each module registers the chunk tickets for fishing and villager recall with its own loader.
+
+The 1.21.6 through 1.21.8 builds use Java 21 and Gradle 8.7. The [Forge adapter](forge-1216/README.md) uses per-event listeners. The [NeoForge adapter](neo-1216/README.md) selects the packet sender for each Minecraft release at build time.
 
 These builds include the village professions, municipal desk, currency and trading systems. They omit the optional Jade and Carry On integrations. The dedicated server checks leave client rendering, real multiplayer sessions and third-party mod compatibility to be tested separately.
