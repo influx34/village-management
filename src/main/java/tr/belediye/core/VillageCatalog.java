@@ -47,9 +47,10 @@ public final class VillageCatalog {
     public static long resalePayout(com.google.gson.JsonObject row, int quantity) {
         int remaining=row.has("remaining")?row.get("remaining").getAsInt():0;
         int durability=row.has("durability")?row.get("durability").getAsInt():0;
-        if(!row.has("capN")) return resalePayout(row.get("unit").getAsInt(),quantity,remaining,durability);
-        return new CraftMargins.Rate(row.get("capN").getAsBigInteger(),row.get("capD").getAsBigInteger())
-                .payout(quantity,remaining,durability);
+        long standard=resalePayout(row.get("unit").getAsInt(),quantity,remaining,durability);
+        if(!row.has("capN")) return standard;
+        return Math.min(standard,new CraftMargins.Rate(row.get("capN").getAsBigInteger(),row.get("capD").getAsBigInteger())
+                .payout(quantity,remaining,durability));
     }
 
     public static long resalePayout(int unit,int quantity,int remaining,int durability) {
@@ -64,6 +65,11 @@ public final class VillageCatalog {
         public Offer atPercent(int percent) {
             if(percent==0) return this;
             int unit=Math.max(1,Math.toIntExact(((long)(price/count)*(100+percent)+50)/100));
+            return atUnit(unit);
+        }
+        public Offer atUnit(int unit) {
+            if(unit<1) throw new IllegalArgumentException("Invalid unit price");
+            if(unit==price/count) return this;
             return new Offer(id,name,item,count,currency,Math.multiplyExact(unit,count),ticks,family);
         }
         public Quote quote(int quantity) {

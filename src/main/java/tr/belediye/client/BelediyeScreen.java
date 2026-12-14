@@ -1028,7 +1028,12 @@ final class BelediyeScreen extends Screen {
 
     private VillageCatalog.Offer marketOffer(String id) {
         var base=VillageCatalog.offer(id);
-        return base!=null && data.has("marketChanges") ? base.atPercent(integer(data.getAsJsonObject("marketChanges"),id)) : base;
+        if(base==null) return null;
+        if(data.has("marketUnits")) {
+            int unit=integer(data.getAsJsonObject("marketUnits"),id);
+            return unit>0 ? base.atUnit(unit) : base;
+        }
+        return data.has("marketChanges") ? base.atPercent(integer(data.getAsJsonObject("marketChanges"),id)) : base;
     }
     private void confirm(Decision next) {
         var offer=next.action().equals("order")?marketOffer(next.target()):null;

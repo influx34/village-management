@@ -10,6 +10,7 @@ import java.util.Properties;
 /** Per-release vanilla prices, in whole coins. The original Fabric catalog has no override file. */
 final class VersionPrices {
     private static final Map<String, Integer> PRICES = load();
+    private static final Map<String, Integer> CORRECTIONS = corrections();
     private VersionPrices() {}
 
     private static Map<String, Integer> load() {
@@ -35,6 +36,22 @@ final class VersionPrices {
         return Map.copyOf(result);
     }
 
+    private static Map<String,Integer> corrections() {
+        Properties data = new Properties();
+        try (var in = VersionPrices.class.getResourceAsStream("/belediye/market-corrections.properties")) {
+            if (in == null) return Map.of();
+            data.load(in);
+        } catch (IOException ex) { throw new UncheckedIOException(ex); }
+        Map<String,Integer> values = new HashMap<>();
+        for (String key:data.stringPropertyNames()) {
+            int value = Integer.parseInt(data.getProperty(key));
+            if(value<=0 || value*80L>Integer.MAX_VALUE) throw new IllegalArgumentException(key);
+            values.put(key,value);
+        }
+        return Map.copyOf(values);
+    }
     static boolean active() { return !PRICES.isEmpty(); }
-    static int coins(String id) { return PRICES.getOrDefault(id, 0); }
+    static int coins(String id) {
+        return active() && !id.contains(":") ? PRICES.getOrDefault(id,0) : CORRECTIONS.getOrDefault(id,0);
+    }
 }

@@ -33,14 +33,38 @@ final class VillagePrices {
     }
     static long today(MinecraftServer server) {return Math.floorDiv(server.overworld().getDayTime(),24000L);}
     int percent(String hall,VillageCatalog.Offer offer,long day) {
+        if(fixed(offer)) return 0;
         Day p=prices.get(new Product(hall,offer.id()));
         return p==null?0:p.at(day,offer.count());
     }
+    // Raw metal can be smelted and minted. An ordinary 20% discount here
+    // would pay out more coins than went into the order, bypassing resale.
+    private static boolean fixed(VillageCatalog.Offer offer) {
+        return VillageEconomy.isMoneyExchange(offer.item()) || switch(offer.id()) {
+            case "raw_copper","raw_copper_block","raw_gold","raw_gold_block","raw_iron","raw_iron_block" -> true;
+            default -> false;
+        };
+    }
     int unit(String hall,VillageCatalog.Offer offer,long day) {
+        if(fixed(offer)) return offer.quote(1).price();
+        if("charcoal".equals(offer.id())) return unit(hall,VillageCatalog.offer("coal"),day);
+        var heat=FurnacePrices.process(offer.id());
+        if(heat!=null) {
+            var input=VillageCatalog.offer(heat.material());
+            if(input!=null) return heat.cost(unit(hall,input,day),unit(hall,VillageCatalog.offer("coal"),day));
+        }
         return offer.atPercent(percent(hall,offer,day)).quote(1).price();
     }
     void trade(String hall,VillageCatalog.Offer offer,long today,int quantity) {
-        if(VillageEconomy.isMoneyExchange(offer.item())) return;
+        // One demand signal for the raw and processed good. Never inflate
+        // the same ingredient twice when an item needs multiple firings.
+        if(fixed(offer)) return;
+        if("charcoal".equals(offer.id())) offer=VillageCatalog.offer("coal");
+        var heat=FurnacePrices.process(offer.id());
+        if(heat!=null) {
+            var input=VillageCatalog.offer(heat.material());
+            if(input!=null) { trade(hall,input,today,quantity); return; }
+        }
         var key=new Product(hall,offer.id());
         var before=prices.getOrDefault(key,new Day(today,0,0));
         long day=Math.max(today,before.day);

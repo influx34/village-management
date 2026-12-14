@@ -355,10 +355,10 @@ public final class VillageService {
             for(String id:data.discoveries.getOrDefault(r.hall,Set.of())) {
                 var offer=VillageCatalog.offer(id);
                 if(offer==null) continue;
-                int percent=data.market.percent(r.hall,offer,day);
-                if(percent!=0) changes.addProperty(id,percent);
+                int unit=data.market.unit(r.hall,offer,day);
+                if(unit!=offer.quote(1).price()) changes.addProperty(id,unit);
             }
-            out.add("marketChanges",changes);
+            out.add("marketUnits",changes);
             for(int i=0;i<r.stock.getContainerSize();i++){
                 var stack=r.stock.getItem(i);
                 if(!stack.isEmpty()) inventory.add(itemView(8+i,stack));
@@ -429,6 +429,7 @@ public final class VillageService {
         return result;
     }
     static String orderFrom(ServerPlayer player, Resident trader, String target, String value) {
+        if(player.isSpectator()) return "Teslimat için oyuna katıl.";
         if (trader.role != Role.MERCHANT || trader.hall.isEmpty()) return "Köye kayıtlı bir tüccarla konuş.";
         if (!idleMerchant(trader)) return "Bu tüccarın devam eden bir siparişi var.";
         MinecraftServer server = player.serverLevel().getServer();
@@ -448,7 +449,7 @@ public final class VillageService {
         try {
             // Clients predating the quantity selector ordered the entire advertised lot.
             if(requested.length==3)quantity=Integer.parseInt(requested[2]);
-            quote=offer.atPercent(data.market.percent(hall,offer,VillagePrices.today(server))).quote(quantity);
+            quote=offer.atUnit(data.market.unit(hall,offer,VillagePrices.today(server))).quote(quantity);
         } catch (IllegalArgumentException invalidQuantity) {
             return "Bu ürün için 1 ile "+offer.count()+" arasında bir adet seç.";
         }
