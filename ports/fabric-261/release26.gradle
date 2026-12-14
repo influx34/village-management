@@ -1,0 +1,98 @@
+// Minecraft 26.1 uses readable class names on every loader. These transformations
+// run on generated files only, including the shared 1.21.9 client adapters.
+ext.adaptRelease26 = { File root ->
+    fileTree(root).matching { include '**/*.java' }.each { File file ->
+        String original = file.getText('UTF-8').replace('\r\n','\n')
+        String t = original
+            .replaceAll(/net\.minecraft\.world\.entity\.npc\.(Villager|AbstractVillager)/,'net.minecraft.world.entity.npc.villager.$1')
+            .replaceAll(/net\.minecraft\.world\.entity\.animal\.(Cow|MushroomCow)/,'net.minecraft.world.entity.animal.cow.$1')
+            .replace('net/minecraft/world/entity/npc/Villager','net/minecraft/world/entity/npc/villager/Villager')
+            .replace('net/minecraft/client/model/VillagerModel','net/minecraft/client/model/npc/VillagerModel')
+            .replace('ResourceLocation','Identifier')
+            .replace('FarmBlock','FarmlandBlock')
+            .replace('GuiGraphics','GuiGraphicsExtractor')
+            .replace('net.minecraft.client.model.VillagerModel','net.minecraft.client.model.npc.VillagerModel')
+            .replace('net.minecraft.client.renderer.RenderType','net.minecraft.client.renderer.rendertype.RenderType')
+            .replace('.getDayTime()','.getOverworldClockTime()')
+            .replace('.location()','.identifier()')
+            .replace('level.random','level.getRandom()')
+            .replace('item.getName()','item.getDefaultInstance().getHoverName()')
+            .replace('offer.item().getName()','offer.item().getDefaultInstance().getHoverName()')
+            .replace(')).getName().getString()',')).getDefaultInstance().getHoverName().getString()')
+            .replaceAll(/\b(here|playerChunk)\.([xz])\b(?!\()/,'$1.$2()')
+            .replaceAll(/displayClientMessage\((VillageText.key\("[^"]+"\)),\s*true\)/,'sendOverlayMessage($1)')
+            .replace('itemgroup.v1.ItemGroupEvents','creativetab.v1.CreativeModeTabEvents')
+            .replace('ItemGroupEvents.modifyEntriesEvent','CreativeModeTabEvents.modifyOutputEvent')
+            .replace('PacketByteBufs','FriendlyByteBufs')
+            .replace('ServerWorldEvents','ServerLevelEvents')
+            .replace('END_WORLD_TICK','END_LEVEL_TICK')
+            .replace('playS2C()','clientboundPlay()')
+            .replace('playC2S()','serverboundPlay()')
+            .replace('Screens.getButtons(','Screens.getWidgets(')
+            .replace('context.player().getServer()','context.server()')
+            .replace('CHUNK_LOAD.register((level,chunk) ->','CHUNK_LOAD.register((level,chunk,generated) ->')
+            .replace('ChunkPos.asLong(','ChunkPos.pack(')
+            .replace('new ChunkPos(r.lastPos)','ChunkPos.containing(r.lastPos)')
+            .replace('false,TicketType.TicketUse.LOADING_AND_SIMULATION','TicketType.FLAG_LOADING | TicketType.FLAG_SIMULATION')
+            .replace('mob.getType().is(','mob.is(')
+            .replace('animal.getType().is(','animal.is(')
+            .replace('drop.getTags()','drop.entityTags()')
+            .replace('entry.getTags()','entry.tags()')
+            .replace('ParticleTypes.ITEM,new ItemStack(item)','ParticleTypes.ITEM,item')
+            .replace('actor.interactOn(animal,InteractionHand.MAIN_HAND)','actor.interactOn(animal,InteractionHand.MAIN_HAND,animal.position())')
+            .replace('renderOutline(','outline(')
+            .replace('drawString(','text(')
+            .replace('renderFakeItem(','fakeItem(')
+            .replace('renderItemDecorations(','itemDecorations(')
+            .replace('renderBackground(','extractBackground(')
+            .replace('super.render(','super.extractRenderState(')
+            .replace('void render(GuiGraphicsExtractor','void extractRenderState(GuiGraphicsExtractor')
+            .replace('void renderWidget(GuiGraphicsExtractor','void extractContents(GuiGraphicsExtractor')
+            .replace('type.map(net.minecraft.world.item.SpawnEggItem::byId)','type.flatMap(net.minecraft.world.item.SpawnEggItem::byId)')
+            .replace('egg.map(item->BuiltInRegistries.ITEM.getKey(item)','egg.map(item->BuiltInRegistries.ITEM.getKey(item.value())')
+            .replace('chunk.getPos().x==','chunk.getPos().x()==')
+            .replace('chunk.getPos().z==','chunk.getPos().z()==')
+            .replace('v.level().isClientSide)','v.level().isClientSide())')
+            .replace('var loc=t.identifier();','var loc=t.location();')
+            .replace('oreTag(tag.identifier())','oreTag(tag.location())')
+            .replace('entry.is(Blocks.ANCIENT_DEBRIS)', 'entry.getBlock()==Blocks.ANCIENT_DEBRIS')
+            .replace('l.dimensionType().ultraWarm()','l.environmentAttributes().getValue(net.minecraft.world.attribute.EnvironmentAttributes.WATER_EVAPORATES,v.blockPosition())')
+            .replace('level.dimensionType().bedWorks()','level.environmentAttributes().getValue(net.minecraft.world.attribute.EnvironmentAttributes.BED_RULE,v.blockPosition()).canSleep(level)')
+            .replace('parent.render(g,','parent.extractRenderState(g,')
+            .replace('resize(Minecraft client, int width, int height)','resize(int width, int height)')
+            .replace('super.resize(client, width, height)','super.resize(width, height)')
+            .replace('parent.resize(minecraft,width,height)','parent.resize(width,height)')
+            .replace('context.player().level().getServer()','context.server()')
+            .replace('.submitOutline(','.outline(')
+            .replace('RenderType.entityCutoutNoCull(','net.minecraft.client.renderer.rendertype.RenderTypes.entityCutout(')
+        if (file.name == 'GameTags.java') {
+            t = t
+            .replace('new SavedDataType<>(id, context -> create.get(), context -> {','new SavedDataType<>(net.minecraft.resources.Identifier.parse(id),create,')
+            .replace('var lookup=context.level().registryAccess();','')
+            .replace('return CompoundTag.CODEC.xmap(tag -> read.apply(tag,lookup),','CompoundTag.CODEC.xmap(tag -> read.apply(tag,lookup),')
+            .replace('value -> write.save(value,new CompoundTag(),lookup));','value -> write.save(value,new CompoundTag(),lookup))')
+            .replace('},DataFixTypes.SAVED_DATA_COMMAND_STORAGE);',',DataFixTypes.SAVED_DATA_COMMAND_STORAGE);')
+            .replace('SavedDataType<T> type(String id,','SavedDataType<T> type(HolderLookup.Provider lookup, String id,')
+        }
+        // Capture the registry provider of the owning world, including for
+        // saves decoded after a restart. Keep existing data keys unchanged.
+        if (t.contains('GameTags.type(')) {
+            String world = file.name=='WorkData.java' ? 's.overworld()' : file.name=='VillageData.java' ? 'server.overworld()' : 'level'
+            t=t.replace('GameTags.type(', "GameTags.type(${world}.registryAccess(),")
+        }
+        if (file.name=='TreeFamilies.java') t=t.replace('.getState(random,BlockPos.ZERO)', '.getState(level,random,BlockPos.ZERO)')
+        if (file.name=='GrownTreeMixin.java') t=t.replace('LevelSimulatedReader','WorldGenLevel')
+        if (file.name=='VillagerMixin.java') {
+            // Villager inherits startSleeping in 26.1. ResidentSleepMixin handles it.
+            int first = t.indexOf('    @Inject(method="startSleeping"')
+            int last = t.indexOf('    @Inject(method = "mobInteract"',first)
+            if (first < 0 || last < first) throw new GradleException('Check the villager sleeping hook')
+            t=t.substring(0,first)+t.substring(last)
+        }
+        if (file.name=='BelediyeScreen.java') {
+            t=t.replaceAll(/herdField\.setFilter\([^\r\n]+;/, '// The responder validates the value and disables saving for invalid input.')
+                .replace('void extractContents(GuiGraphicsExtractor g, int mx, int my, float delta) {\n            int x = getX(), y = getY(), w = getWidth();','void extractWidgetRenderState(GuiGraphicsExtractor g, int mx, int my, float delta) {\n            int x = getX(), y = getY(), w = getWidth();')
+        }
+        if (t!=original) file.setText(t,'UTF-8')
+    }
+}

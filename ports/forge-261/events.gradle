@@ -1,0 +1,54 @@
+// Forge 56+ uses one typed event bus per event. Cancellation is a predicate.
+ext.bindBus7 = { File root ->
+    def change={ String relative, Closure op ->
+        def file=new File(root,'tr/belediye/'+relative+'.java')
+        def original=file.getText('UTF-8').replace('\r\n','\n')
+        def updated=op(original)
+        if (updated==original || updated.contains('MinecraftForge.EVENT_BUS') || updated.contains('event.setCanceled('))
+            throw new GradleException('Forge event migration incomplete for '+relative)
+        file.setText(updated,'UTF-8')
+    }
+    def listeners={ String text ->
+        text.replace('import net.minecraftforge.common.MinecraftForge;\n','')
+            .replace('        var bus = MinecraftForge.EVENT_BUS;\n','')
+            .replaceAll(/(?:bus|MinecraftForge\.EVENT_BUS)\.addListener\(\(([\w.]+) event\) ->/, '$1.BUS.addListener(($1 event) ->')
+    }
+    change('ForgeBootstrap') { String s ->
+        s.replace('public ForgeBootstrap()', 'public ForgeBootstrap(FMLJavaModLoadingContext context)')
+         .replace('var bus = FMLJavaModLoadingContext.get().getModEventBus();', 'var group = context.getModBusGroup();')
+         .replace('bus.addListener(ForgeBootstrap::register);','RegisterEvent.getBus(group).addListener(ForgeBootstrap::register);')
+         .replace('bus.addListener(ForgeBootstrap::creativeTab);','BuildCreativeModeTabContentsEvent.BUS.addListener(ForgeBootstrap::creativeTab);')
+         .replace('import net.minecraftforge.eventbus.api.SubscribeEvent;', 'import net.minecraftforge.eventbus.api.listener.SubscribeEvent;')
+    }
+    change('platform/ForgeClientHooks') { String s ->
+        listeners(s).replace('TickEvent.ClientTickEvent.BUS.addListener((TickEvent.ClientTickEvent event)',
+            'TickEvent.ClientTickEvent.Post.BUS.addListener((TickEvent.ClientTickEvent.Post event)')
+          .replace('if (event.phase == TickEvent.Phase.END) callback.accept(', 'callback.accept(')
+    }
+    change('platform/ForgeEvents') { String s ->
+        listeners(s)
+         .replace('            if (event.phase != TickEvent.Phase.END) return;\n','')
+         .replace('event.phase != TickEvent.Phase.END || !(event.level instanceof', '!(event.level() instanceof')
+         .replace('END_SERVER_TICK.listeners) cb.accept(event.getServer());','END_SERVER_TICK.listeners) cb.accept(event.server());')
+         .replace('import net.minecraftforge.eventbus.api.EventPriority;', 'import net.minecraftforge.eventbus.api.listener.Priority;')
+         .replace('TickEvent.ServerTickEvent.BUS.addListener((TickEvent.ServerTickEvent event)',
+                  'TickEvent.ServerTickEvent.Post.BUS.addListener((TickEvent.ServerTickEvent.Post event)')
+         .replace('TickEvent.LevelTickEvent.BUS.addListener((TickEvent.LevelTickEvent event)',
+                  'TickEvent.LevelTickEvent.Post.BUS.addListener((TickEvent.LevelTickEvent.Post event)')
+         .replace('bus.addListener(ForgeEvents::clickBlock);',
+                  'PlayerInteractEvent.RightClickBlock.BUS.addListener((java.util.function.Predicate<PlayerInteractEvent.RightClickBlock>)ForgeEvents::clickBlock);')
+         .replace('bus.addListener(EventPriority.LOWEST, ForgeEvents::beforeBreak);',
+                  'BlockEvent.BreakEvent.BUS.addListener(Priority.LOWEST,(java.util.function.Predicate<BlockEvent.BreakEvent>)ForgeEvents::beforeBreak);')
+         .replace('private static void clickBlock(', 'private static boolean clickBlock(')
+         .replace('private static void beforeBreak(BlockEvent.BreakEvent event) {',
+                  '''private static boolean beforeBreak(BlockEvent.BreakEvent event) {
+        if (event.getResult().isDenied()) return false;''')
+         .replace('event.setCanceled(true);\n            return;\n        }','return true;\n        }\n        return false;')
+         // ForgeHooks checks BUS.fire(event).getResult(), while a right click uses BUS.post(event).
+         .replace('event.setCanceled(true);\n                return;',
+                  'event.setResult(net.minecraftforge.common.util.Result.DENY);\n                return true;')
+         .replace('if (!(event.getLevel() instanceof ServerLevel level)) return;\n        BlockPos pos',
+                  'if (!(event.getLevel() instanceof ServerLevel level)) return false;\n        BlockPos pos')
+         .replace('pos, event.getState(), be));','pos, event.getState(), be));\n        return false;')
+    }
+}

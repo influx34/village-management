@@ -1,0 +1,285 @@
+plugins { id 'java' }
+
+def target = providers.gradleProperty('mc').getOrElse('26.1')
+def neos = ['26.1':'26.1.0.19-beta','26.1.1':'26.1.1.15-beta','26.1.2':'26.1.2.130']
+def adapter = file('../fabric-1219')
+def neo = neos[target]
+if (!neo) throw new GradleException("Unsupported Minecraft target $target")
+def common = file('../../src/main')
+def metadata = new groovy.json.JsonSlurper().parse(new File(common,'resources/fabric.mod.json'))
+group = 'tr.belediye'
+version = metadata.version + '-beta.1'
+base.archivesName = "belediye-neoforge-$target"
+layout.buildDirectory.set(file("build/$target"))
+apply from: '../economy/quotes.gradle'
+apply from: new File(adapter,'components.gradle')
+apply from: new File(adapter,'enchantments.gradle')
+apply from: new File(adapter,'renderstate.gradle')
+apply from: new File(adapter,'spring.gradle')
+apply from: new File(adapter,'summer.gradle')
+apply from: new File(adapter,'autumn.gradle')
+apply from: '../fabric-261/release26.gradle'
+apply from: 'bindings.gradle'
+useMerchantQuotes(target)
+def omitted = ['CarryDataMixin','CarryPlacementMixin','JadeVillagerProfessionMixin']
+def unifiedGrower = true
+
+// NeoForge runs official Mojang names. Use the matching patched server as the primary
+// input. Extract only client classes from the mapped game to avoid overriding game patches.
+def home = file(providers.gradleProperty('neoRuntime').orElse(providers.environmentVariable('VM_NEOFORGE_HOME')).getOrElse('.gradle/neo-'+target))
+def libraries = new File(home,'libraries').isDirectory() ? new File(home,'libraries') : home
+def cache = providers.gradleProperty('namedCache').map {file(it)}.getOrElse(new File(gradle.gradleUserHomeDir,'caches'))
+def dir = new File(libraries,"net/neoforged/neoforge/$neo")
+def api = new File(dir,"neoforge-$neo-universal.jar")
+def server = new File(dir,"neoforge-$neo-server.jar")
+if(!server.isFile()) server=new File(libraries,"net/neoforged/minecraft-server-patched/$neo/minecraft-server-patched-${neo}.jar")
+if (!api.isFile() || !server.isFile()) throw new GradleException("Set -PneoRuntime to the official NeoForge $neo server installation for Minecraft $target")
+def client=file(providers.gradleProperty('clientJar').getOrElse('minecraft-client-'+target+'.jar'))
+if(!client.isFile()) throw new GradleException("Set -PclientJar to the Mojang client JAR for $target")
+new java.util.zip.ZipFile(client).withCloseable { z ->
+    if(!z.getEntry('net/minecraft/client/Minecraft.class')) throw new GradleException("Expected official client")
+    def id=z.getEntry('version.json')
+    if(id && new groovy.json.JsonSlurper().parse(z.getInputStream(id)).id!=target) throw new GradleException("Wrong client for $target")
+}
+def clientClasses=tasks.register('clientClassesOnly', Jar) {
+    archiveFileName = "client-api-${target}.jar"
+    destinationDirectory = layout.buildDirectory.dir('compile-only')
+    from(zipTree(client)) { include 'net/minecraft/client/**/*.class', 'com/mojang/blaze3d/**/*.class', 'com/mojang/realmsclient/**/*.class' }
+}
+dependencies {
+    compileOnly files(clientClasses,api,server)
+    compileOnly fileTree(dir:libraries,include:["net/minecraft/server/${target}-*/server-${target}-*-srg.jar"])
+    compileOnly fileTree(dir:libraries,include:['**/*.jar'],exclude:['net/minecraft/**','net/neoforged/neoforge/**'])
+    if (providers.gradleProperty('glfw').isPresent()) compileOnly files(file(providers.gradleProperty('glfw').get()))
+    else compileOnly fileTree(dir:new File(cache,'modules-2/files-2.1/org.lwjgl'), include:['lwjgl-glfw/3.4.1/**/lwjgl-glfw-3.4.1.jar'])
+    compileOnly fileTree(dir:new File(cache,'modules-2/files-2.1/net.fabricmc/fabric-loader/0.20.1'),include:['**/fabric-loader-0.20.1.jar'])
+}
+tasks.withType(JavaCompile).configureEach {
+    options.encoding='UTF-8'
+    options.compilerArgs += ['-proc:none','-Xmaxerrs','300']
+    options.release=25
+}
+def sources = tasks.register('prepareSources', Sync) {
+    inputs.file(project.buildFile)
+    inputs.file(new File(adapter,'components.gradle'))
+    inputs.file(new File(adapter,'enchantments.gradle'))
+    inputs.file(new File(adapter,'renderstate.gradle'))
+    inputs.file(new File(adapter,'spring.gradle'))
+    inputs.file(new File(adapter,'summer.gradle'))
+    inputs.file(new File(adapter,'autumn.gradle'))
+    inputs.file(file('../fabric-261/release26.gradle'))
+    inputs.file(file('bindings.gradle'))
+    from('src/loader/java')
+    from('../forge-legacy/src/main/java') {
+        include '**/ForgeEvents.java', '**/ForgeBootstrap.java', '**/ForgeClientHooks.java'
+    }
+    inputs.property 'minecraftVersion', target
+    from(new File(common, 'java')) {
+        omitted.each { exclude "tr/belediye/mixin/${it}.java" }
+        ['WorkerHandLayerMixin','WorkerArmsModelMixin','VillagerOutfitLayerMixin'].each { exclude "tr/belediye/mixin/${it}.java" }
+        filesMatching('tr/belediye/client/BelediyeScreen.java') {
+            // 1.20 and its Fabric access widener expose AbstractWidget rendering publicly.
+            filter { line -> line.replace('protected void renderWidget(', 'public void renderWidget(') }
+        }
+        if (target != '1.20') {
+            filesMatching('tr/belediye/client/*Screen.java') {
+                filter { line ->
+                    line.replace('mouseScrolled(double x, double y, double delta)', 'mouseScrolled(double x, double y, double horizontal, double delta)')
+                        .replace('mouseScrolled(double x,double y,double delta)', 'mouseScrolled(double x,double y,double horizontal,double delta)')
+                        .replace('super.mouseScrolled(x, y, delta)', 'super.mouseScrolled(x, y, horizontal, delta)')
+                        .replace('renderBackground(g);', 'renderBackground(g, mouseX, mouseY, delta);')
+                }
+            }
+            filesMatching('tr/belediye/**/*.java') {
+                filter { line ->
+                    // Starting with 1.20.2 a SavedData factory requires a non-null
+                    // data fixer. These files are opaque mod NBT, not vanilla maps.
+                    line.replaceAll(/computeIfAbsent\((\w+)::load,\s*\1::new,/) { original, type ->
+                        "computeIfAbsent(new net.minecraft.world.level.saveddata.SavedData.Factory<${type}>(${type}::new,${type}::load,net.minecraft.util.datafix.DataFixTypes.SAVED_DATA_COMMAND_STORAGE),"
+                    }
+                }
+            }
+            filesMatching(['tr/belediye/core/MerchantParcel.java','tr/belediye/core/MerchantSales.java']) {
+                filter { line ->
+                    line.replace('import net.minecraft.world.item.alchemy.PotionUtils;',
+                            'import net.minecraft.world.item.alchemy.PotionContents; import net.minecraft.core.component.DataComponents;')
+                        .replace('PotionUtils.setPotion(stack, Potions.HEALING)', 'stack.set(DataComponents.POTION_CONTENTS,new PotionContents(Potions.HEALING))')
+                        .replace('PotionUtils.setPotion(stack, Potions.SWIFTNESS)', 'stack.set(DataComponents.POTION_CONTENTS,new PotionContents(Potions.SWIFTNESS))')
+                        .replace('PotionUtils.getMobEffects(stack).isEmpty()', '!stack.getOrDefault(DataComponents.POTION_CONTENTS,PotionContents.EMPTY).hasEffects()')
+                        .replace('SuspiciousStewItem.saveMobEffect(stack, MobEffects.NIGHT_VISION, 100)',
+                            'stack.set(DataComponents.SUSPICIOUS_STEW_EFFECTS,new net.minecraft.world.item.component.SuspiciousStewEffects(java.util.List.of(new net.minecraft.world.item.component.SuspiciousStewEffects.Entry(MobEffects.NIGHT_VISION,100))))')
+                }
+            }
+            filesMatching('tr/belediye/work/MineProducts.java') {
+                filter { line ->
+                    if(line.contains('import net.minecraft.world.level.storage.loot.LootData'))return null
+                    line.replace('LootDataManager','net.minecraft.server.ReloadableServerRegistries.Holder')
+                        .replace('.getLootData()', '.reloadableRegistries()')
+                        .replace('block.getLootTable(),key->','block.getLootTable().location(),key->')
+                        .replace('LootDataType.TABLE.parser().toJsonTree(loot.getLootTable(key),LootTable.class)',
+                            'LootTable.DIRECT_CODEC.encodeStart(com.mojang.serialization.JsonOps.INSTANCE,loot.getLootTable(net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.LOOT_TABLE,key))).result().orElseThrow()')
+                }
+            }
+            filesMatching('tr/belediye/mixin/DepotChestMixin.java') {
+                filter { line -> line.replace('method="use"', 'method="useWithoutItem"').replace('Player user,InteractionHand hand,','Player user,') }
+            }
+            filesMatching('tr/belediye/mixin/DepotHopperMixin.java') {
+                filter { line ->
+                    line.replace('getContainerAt(Lnet/minecraft/world/level/Level;DDD)',
+                            'getContainerAt(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;DDD)')
+                        .replace('protectDepot(Level level,double x', 'protectDepot(Level level,BlockPos pos,net.minecraft.world.level.block.state.BlockState state,double x')
+                        .replace('BlockState state,Container hopper,CallbackInfoReturnable<Boolean>', 'HopperBlockEntity hopper,CallbackInfoReturnable<Boolean>')
+                        .replace('state.getValue(HopperBlock.FACING)', 'hopper.getBlockState().getValue(HopperBlock.FACING)')
+                }
+            }
+        }
+        if (unifiedGrower) {
+            ['ManagementDesk','TreasuryChest'].each { block ->
+                filesMatching("tr/belediye/${block}.java") {
+                    filter { line ->
+                        if (line.contains('super(BlockBehaviour.Properties.copy(')) {
+                            def defaults = line.replace('super(BlockBehaviour.Properties.copy(', 'this(BlockBehaviour.Properties.ofLegacyCopy(')
+                            return """${defaults}
+    }
+    private static final com.mojang.serialization.MapCodec<${block}> CODEC = simpleCodec(${block}::new);
+    @Override public com.mojang.serialization.MapCodec<${block}> codec() {return CODEC;}
+    private ${block}(BlockBehaviour.Properties props) {
+        super(props);"""
+                        }
+                        line.replace('public void playerWillDestroy(', 'public BlockState playerWillDestroy(')
+                            .replace('super.playerWillDestroy(', 'return super.playerWillDestroy(')
+                    }
+                }
+            }
+            filesMatching('tr/belediye/work/LumberjackJobs.java') {
+                filter { line -> line.replace('new AABB(floor==null?lo:floor.scanLo,(floor==null?hi:floor.scanHi).offset(1,1,1))',
+                    'new AABB(net.minecraft.world.phys.Vec3.atLowerCornerOf(floor==null?lo:floor.scanLo),net.minecraft.world.phys.Vec3.atLowerCornerOf((floor==null?hi:floor.scanHi).offset(1,1,1)))') }
+            }
+            filesMatching('tr/belediye/**/*.java') {
+                filter { line ->
+                    line.replace('AbstractTreeGrower','TreeGrower')
+                        .replace('AbstractMegaTreeGrower','TreeGrower')
+                        .replace('var grower=access.belediye$grower()', 'Object grower=access.belediye$grower()')
+                        .replace('Blocks.GRASS)', 'Blocks.SHORT_GRASS)')
+                }
+            }
+            filesMatching(['tr/belediye/work/GourdCrops.java','tr/belediye/work/FieldBeds.java']) {
+                filter { line ->
+                    if (line.contains('import net.minecraft.world.level.block.StemGrownBlock;') ||
+                        line.contains('Block attached = crop.getAttachedStem();')) return null
+                    line.replace('before.getBlock() instanceof StemGrownBlock', 'StemFruit.isFruit(before)')
+                        .replace('state.getBlock() instanceof StemGrownBlock crop','StemFruit.isFruit(state)')
+                        .replace('stemState.is(attached)', 'StemFruit.matches(stemState,state)')
+                }
+            }
+        }
+    }
+    into layout.buildDirectory.dir('generated/java')
+    filteringCharset = 'UTF-8'
+    doLast { project.adaptComponents(destinationDir); project.adapt121(destinationDir); project.adaptRenderState(destinationDir); project.adaptSpring(destinationDir); project.adaptSummer(destinationDir); project.adaptAutumn(destinationDir); project.bindNeoForge(destinationDir) }
+}
+
+def adapted = tasks.register('prepareRelease26', Sync) {
+    dependsOn sources
+    inputs.file(project.buildFile)
+    inputs.file(file('../fabric-261/release26.gradle'))
+    from(sources)
+    from(new File(adapter,'src/main/java')) { exclude 'tr/belediye/Wire.java' }
+    from('../fabric-legacy/src/stem/java')
+    from('../fabric-261/src/main/java')
+    into layout.buildDirectory.dir('generated/mc26')
+    doLast {
+        project.adaptRelease26(destinationDir)
+        fileTree(destinationDir).matching{ include '**/*.java' }.each { file ->
+            def java=file.getText('UTF-8')
+            def converted=java.replace('CHUNK_LOAD.register((level,chunk,generated) ->','CHUNK_LOAD.register((level,chunk) ->')
+                .replace('Screens.getWidgets(', 'Screens.getButtons(')
+                .replace('context.server()', 'context.player().level().getServer()')
+            if(target=='26.1.2' && file.name=='ForgeEvents.java')
+                converted=converted.replace('BlockEvent.BreakEvent event','net.neoforged.neoforge.event.level.block.BreakBlockEvent event')
+            if(converted!=java)file.setText(converted,'UTF-8')
+        }
+    }
+}
+sourceSets.main.java.srcDir(adapted)
+sourceSets.main.resources.srcDir(new File(common,'resources'))
+sourceSets.main.resources.srcDir(new File(adapter,'src/main/resources'))
+processResources {
+    inputs.file(project.buildFile)
+    inputs.property('target',target)
+    inputs.property('release',project.version)
+    exclude 'fabric.mod.json'
+    filesMatching('pack.mcmeta') {expand(packMajor:84, dataMajor:101)}
+    filesMatching('META-INF/neoforge.mods.toml') {
+        expand(portVersion:project.version, target:target, neo:neo)
+    }
+    filesMatching('data/belediye/recipes/*.json') {
+        filter { line -> line.replace('"item": "belediye:', '"id": "belediye:') }
+    }
+    filesMatching('data/belediye/loot_tables/blocks/yonetim_masasi.json') {
+        filter { line -> line.replace('minecraft:copy_nbt','minecraft:copy_custom_data').replace('BlockEntityTag.DeskId','DeskId') }
+    }
+    eachFile { details ->
+        if (details.path.startsWith('data/')) {
+            details.path=details.path.replace('/tags/blocks/', '/tags/block/')
+                .replace('/tags/entity_types/', '/tags/entity_type/')
+                .replace('/loot_tables/', '/loot_table/')
+                .replace('/advancements/', '/advancement/')
+                .replace('data/belediye/recipes/', 'data/belediye/recipe/')
+        }
+    }
+    filesMatching('belediye.mixins.json') {
+        filter { line ->
+            if (omitted.any { line.contains('"' + it + '"') } || line.contains('"refmap"')) return null
+            line.replace('JAVA_17','JAVA_25').replace('"CropGrowthMixin",','"AttachedFruitAccess", "CropGrowthMixin", "ForgeDepotCapabilityMixin",')
+                .replace('"required": true,','"required": true, "minVersion": "0.8",')
+                .replace('"WorkerArmsModelMixin",','"WorkerVisualMixin", "WorkerArmsModelMixin",')
+                .replace('"VillagerMixin",','"VillagerMixin", "ResidentSleepMixin",')
+        }
+    }
+    doLast {
+        ['yonetim_masasi','madeni_para'].each { name ->
+            def file=new File(destinationDir,'data/belediye/recipe/'+name+'.json')
+            def recipe=new groovy.json.JsonSlurper().parse(file)
+            if (recipe.key) recipe.key=recipe.key.collectEntries { key, ingredient -> [key, ingredient.item] }
+            if (recipe.ingredients) recipe.ingredients=recipe.ingredients.collect { it.item }
+            file.setText(groovy.json.JsonOutput.toJson(recipe),'UTF-8')
+        }
+    }
+}
+tasks.named('jar') {
+    doLast {
+        new java.util.zip.ZipFile(archiveFile.get().asFile).withCloseable { z ->
+            def read = { String name ->
+                def e = z.getEntry(name)
+                if(!e)throw new GradleException('Entry missing: '+name)
+                z.getInputStream(e).withCloseable { it.bytes }
+            }
+            if(z.getEntry('fabric.mod.json')) throw new GradleException('Unexpected Fabric entrypoint')
+            def loader = new String(read('META-INF/neoforge.mods.toml'),'UTF-8')
+            if(!loader.contains('version="'+project.version+'"') || !loader.contains('['+target+']')) throw new GradleException('Wrong target metadata')
+            ['version-prices.properties':"catalogs/${target}.properties",'production-costs.tsv':"rules/${target}.tsv",'furnace.tsv':"heat/${target}.tsv"].each { key,path ->
+                if(!java.util.Arrays.equals(file('../economy/'+path).bytes,read('belediye/'+key)))throw new GradleException('Wrong pricing table: '+key)
+            }
+            def mixins = new groovy.json.JsonSlurper().parse(read('belediye.mixins.json'))
+            ['mixins','client'].each { kind -> mixins[kind].each { read("tr/belediye/mixin/${it}.class") } }
+            ['madeni_para','yonetim_masasi'].each { read("data/belediye/recipe/${it}.json") }
+            read('data/belediye/loot_table/blocks/yonetim_masasi.json')
+            read('data/minecraft/tags/block/mineable/axe.json')
+            def robe=new String(read('tr/belediye/mixin/VillagerOutfitLayerMixin.class'),'ISO-8859-1')
+            if(!robe.contains('ILnet/minecraft/client/renderer/entity/state/LivingEntityRenderState;II)V'))
+                throw new GradleException('Unexpected villager outfit layer target')
+            if (!mixins.client.contains('WorkerVisualMixin')) throw new GradleException('Missing worker render state')
+            read('tr/belediye/client/WorkerVisual.class')
+            read('tr/belediye/GameTags.class')
+            read('tr/belediye/WorkerTickets.class')
+            if (!new String(read('tr/belediye/ForgeBootstrap.class'),'ISO-8859-1').contains('tr/belediye/WorkerTickets'))
+                throw new GradleException('No chunk ticket registration')
+            ['madeni_para','yonetim_masasi','belediye_kasasi'].each { item ->
+                def model=new groovy.json.JsonSlurper().parse(read("assets/belediye/items/${item}.json")).model
+                if (model.type!='minecraft:model' || model.model!="belediye:item/${item}") throw new GradleException("Incorrect item model for ${item}")
+                read("assets/belediye/models/item/${item}.json")
+            }
+        }
+    }
+}

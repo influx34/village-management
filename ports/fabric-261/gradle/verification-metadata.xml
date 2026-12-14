@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<verification-metadata xmlns="https://schema.gradle.org/dependency-verification">
+  <configuration>
+    <verify-metadata>false</verify-metadata>
+    <verify-signatures>false</verify-signatures>
+    <trusted-artifacts>
+      <!-- Pin the three direct Fabric artifacts. Loom checks game artifacts separately. -->
+      <trust name="^(?!fabric-loom$|fabric-loader$|fabric-api$).+$" regex="true"/>
+    </trusted-artifacts>
+  </configuration>
+  <components>
+    <component group="net.fabricmc" name="fabric-loader" version="0.20.1">
+      <artifact name="fabric-loader-0.20.1.jar"><sha256 value="d0c5a082e07410aaff9de7ab196aa6b4236002870f9ba3ad5c1260fcce5110ad"/></artifact>
+      <artifact name="fabric-loader-0.20.1-sources.jar"><sha256 value="f14cc21b18a4836d3bba18c3ae3e7ef92c7488075be01d8402dc122fd546ac65"/></artifact>
+    </component>
+    <component group="net.fabricmc" name="fabric-loom" version="1.15.5">
+      <artifact name="fabric-loom-1.15.5.jar"><sha256 value="ff5728e9e22f2f0befd3b9d6ce92ff8ab34bf2983d774d83e184ac43c4da88b5"/></artifact>
+      <artifact name="fabric-loom-1.15.5-sources.jar"><sha256 value="8d87bad04ce19cf8c2329037ea5f33857519242ad55c1b71949a84725df52236"/></artifact>
+    </component>
+    <component group="net.fabricmc.fabric-api" name="fabric-api" version="0.155.5+26.1.2">
+      <artifact name="fabric-api-0.155.5+26.1.2.jar"><sha256 value="3cc16f548efd65e5adfd3e842f46ae927ee87cd01e702fad890c3975209395bd"/></artifact>
+      <artifact name="fabric-api-0.155.5+26.1.2-sources.jar"><sha256 value="f894cb8bcbc61b6adfe52963fb2578a71b971cc9b9040b436a1a77bc609aeca6"/></artifact>
+    </component>
+  </components>
+</verification-metadata>

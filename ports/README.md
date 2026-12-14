@@ -64,4 +64,8 @@ The 1.21.6 through 1.21.8 builds use Java 21 and Gradle 8.7. The [Forge adapter]
 
 For 1.21.9 through 1.21.11, see [Forge](forge-1219/README.md), [NeoForge 1.21.9 and 1.21.10](neo-1219/README.md) and [NeoForge 1.21.11](neo-12111/README.md). NeoForge item transfers check the current chest assignment even when a pipe obtained its connection before the assignment.
 
+## Minecraft 26.1, 26.1.1 and 26.1.2
+
+Use Java 25 and the loader that matches your JAR. See the build instructions for [Fabric](fabric-261/README.md), [Forge](forge-261/README.md) and [NeoForge](neo-261/README.md). These versions use the game clock for shift changes and the local environment to determine where villagers can sleep and where farmers can place water.
+
 These builds include the village professions, municipal desk, currency and trading systems. They omit the optional Jade and Carry On integrations. The dedicated server checks leave client rendering, real multiplayer sessions and third-party mod compatibility to be tested separately.
