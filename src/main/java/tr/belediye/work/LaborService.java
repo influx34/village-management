@@ -360,7 +360,7 @@ public final class LaborService {
     private static boolean mayChooseSpecies(ServerPlayer p,Shift s) {
         return !p.isSpectator();
     }
-    private static void resetTarget(Shift s) { s.target=null; s.workTrail.clear(); s.finishTick=0; s.travelSeconds=0; s.retry=0; }
+    private static void resetTarget(Shift s) { s.target=null; s.workTrail.clear(); s.finishTick=0; s.travelSeconds=0; s.retry=0; s.continueWork=false; }
     public static void equipmentChanged(ServerLevel level,Villager worker) {
         Shift shift=WorkData.get(level.getServer()).shifts.get(worker.getUUID());
         if(shift!=null) shift.rethink();
@@ -372,7 +372,14 @@ public final class LaborService {
     public static void tickVillager(Villager v) {
         if (!(v.level() instanceof ServerLevel level) || v.isBaby() || !v.isAlive()) return;
         WorkData data=WorkData.get(level.getServer()); Shift s=data.shifts.get(v.getUUID());
-        if (s==null || v.tickCount%20!=0 && v.tickCount!=s.finishTick || !s.dimension.equals(dim(level)) || !VillageService.isRegistered(level,v)) return;
+        if (s==null) return;
+        // Wake once after a successful action or on reaching a new waypoint. Keep idle
+        // searches, stalled routes and failed jobs on their normal one-second clock.
+        if (v.tickCount%20!=0 && v.tickCount!=s.finishTick && !s.continueWork
+                && (s.target==null || s.finishTick!=0 || s.retry>0 || s.paused || s.unloading
+                    || s.workTrail.contains(v.blockPosition()) || !JobOperations.reachedWorkStep(v))) return;
+        s.continueWork=false;
+        if (!s.dimension.equals(dim(level)) || !VillageService.isRegistered(level,v)) return;
         // Old saves kept each harvest separately. Move it into the same real pockets as new output.
         for (int i=0; i<s.cargo.size();) {
             ItemStack rest=v.getInventory().addItem(s.cargo.get(i));
@@ -440,7 +447,7 @@ public final class LaborService {
                 resetTarget(s);JobOperations.clearWorkTool(v);JobOperations.releaseFocus(v);s.target=live;
             }
         }
-        Container supplies=PersonalDepots.container(level,v);
+        Container supplies=role.equals("miner") ? null : PersonalDepots.containersAt(level,depots);
         if (s.target==null) {
             s.stairNotice="";
             s.target=JobOperations.findTarget(level,role,s.lo,s.hi,v,supplies);
@@ -537,6 +544,7 @@ public final class LaborService {
         var result=JobOperations.perform(level,role,workedAt,v,s.lo,s.hi,supplies);
         resetTarget(s); s.status=result.status();
         if (result.worked()) {
+            if (minedState!=null) Quarry.mined(v,workedAt);
             for (ItemStack drop:result.drops()) {
                 ItemStack rest=v.getInventory().addItem(drop);
                 if (!rest.isEmpty()) s.cargo.add(rest);
@@ -545,6 +553,7 @@ public final class LaborService {
             if (minedState==null) VillageService.creditWork(level,v);
             else VillageService.creditWork(level,v,OreTypes.miningXp(minedState));
             s.remaining=Math.max(0,s.remaining-(role.equals("fisherman")?6:2));
+            s.continueWork=s.remaining>0;
         } else {s.activity="waiting"; s.retry=3;}
         data.setDirty();
     }

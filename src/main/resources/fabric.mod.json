@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "belediye",
-  "version": "2.7.0",
+  "version": "2.7.1",
   "name": "Village Management",
   "icon": "assets/belediye/icon.png",
   "license": "All Rights Reserved",

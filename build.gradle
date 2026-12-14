@@ -3,7 +3,7 @@ plugins {
 }
 
 group = 'tr.belediye'
-version = '2.7.0'
+version = '2.7.1'
 base.archivesName = 'belediye-fabric-1.20.1'
 
 repositories {

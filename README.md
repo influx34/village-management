@@ -7,7 +7,7 @@
   Minecraft Java 1.20.1 &nbsp; · &nbsp; Fabric &nbsp; · &nbsp; English &amp; Turkish
 </p>
 <p align="center">
-  <a href="https://github.com/influx34/village-management/releases/tag/v2.7.0"><strong>Download 2.7.0</strong></a>
+  <a href="https://github.com/influx34/village-management/releases/tag/v2.7.1"><strong>Download 2.7.1</strong></a>
   &nbsp; · &nbsp; <a href="https://www.curseforge.com/minecraft/mc-mods/village-management">CurseForge</a>
   &nbsp; · &nbsp; <a href="#build-from-source">Build from source</a>
   &nbsp; · &nbsp; <a href="https://buymeacoffee.com/influx34">☕ Buy me a coffee</a>
@@ -23,7 +23,7 @@ Give villagers paid jobs, watch them work and trade with them in a village econo
 ## Play
 
 1. Use Minecraft Java Edition 1.20.1 with Java 17 and [Fabric Loader](https://fabricmc.net/use/installer/) 0.15.3 or later.
-2. Put [Fabric API for 1.20.1](https://modrinth.com/mod/fabric-api/versions?g=1.20.1) and [the mod JAR](https://github.com/influx34/village-management/releases/download/v2.7.0/belediye-fabric-1.20.1-2.7.0.jar) in your instance's `mods` folder. For multiplayer, install both on the server and on every client.
+2. Put [Fabric API for 1.20.1](https://modrinth.com/mod/fabric-api/versions?g=1.20.1) and [the mod JAR](https://github.com/influx34/village-management/releases/download/v2.7.1/belediye-fabric-1.20.1-2.7.1.jar) in your instance's `mods` folder. For multiplayer, install both on the server and on every client.
 3. Place the Town Hall Management Desk near adult villagers and right-click it to see who has registered.
 
 ## Your first day as mayor
@@ -63,7 +63,11 @@ If work stops, open **Town Hall → Work status**. It shows the last task, the c
 
 *Screenshots captured in Minecraft with Complementary Reimagined shaders. Villagers were positioned for the photos. The decorated village and market stall are part of the showcase world.*
 
-## What's new in 2.7.0
+## What's new in 2.7.1
+
+Miners account for the winding staircase when checking the way out of a deep quarry. They revisit skipped ledges and can use their own materials to bridge short gaps. Farmers, miners, lumberjacks, shepherds and fishermen look for their next task on the tick after a successful action. Tool speed and fishing bite times still apply.
+
+### 2.7.0
 
 Each player sees menus and work reports in their own Minecraft language, with English as the fallback. New villagers draw names from 64 name pools. Children inherit a surname from one parent. Existing names and the internal mod ID `belediye` are preserved.
 
@@ -77,7 +81,7 @@ cd village-management
 ./gradlew build
 ```
 
-On Windows, run `.\gradlew.bat build` in PowerShell. The output is `build/libs/belediye-fabric-1.20.1-2.7.0.jar`.
+On Windows, run `.\gradlew.bat build` in PowerShell. The output is `build/libs/belediye-fabric-1.20.1-2.7.1.jar`.
 
 The build checks the SHA-256 hashes of two optional integrations, [Carry On 2.1.2.7](https://modrinth.com/mod/carry-on/version/Mkla4B3q) and [Jade 11.13.3](https://modrinth.com/mod/jade/version/ahavHbAT). Gradle resolves them from Modrinth. You can also put the original files in `libs/` under their published filenames. Neither mod is bundled in the release.
 

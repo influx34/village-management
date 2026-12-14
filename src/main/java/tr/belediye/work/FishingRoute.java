@@ -27,11 +27,16 @@ final class FishingRoute {
     private FishingRoute(List<BlockPos> stops) {this.stops=stops;}
 
     static FishingRoute plan(ServerLevel level,Villager v,Set<BlockPos> goals) {
-        return plan(level,v,goals,v.blockPosition(),null);
+        return plan(level,v,goals,v.blockPosition(),null,null,null);
     }
 
-    // Test the escape path on the terrain as it will be after this excavation.
-    static FishingRoute plan(ServerLevel level,Villager v,Set<BlockPos> goals,BlockPos start,BlockPos excavated) {
+    static FishingRoute quarry(ServerLevel level,Villager v,Set<BlockPos> goals,BlockPos lo,BlockPos hi) {
+        return plan(level,v,goals,v.blockPosition(),null,lo,hi);
+    }
+
+    // For a proposed excavation, test the escape from the chosen stance with that block removed.
+    static FishingRoute plan(ServerLevel level,Villager v,Set<BlockPos> goals,BlockPos start,BlockPos excavated,
+                             BlockPos lo,BlockPos hi) {
         if(goals.isEmpty()) return null;
         if(goals.contains(start)) return new FishingRoute(List.of(start));
         int distance=0,minX=start.getX(),minY=start.getY(),minZ=start.getZ(),maxX=minX,maxY=minY,maxZ=minZ;
@@ -41,9 +46,20 @@ final class FishingRoute {
             maxX=Math.max(maxX,goal.getX());maxY=Math.max(maxY,goal.getY());maxZ=Math.max(maxZ,goal.getZ());
         }
         int margin=Math.min(64,12+distance/4);
+        float maxWalk=distance*1.65F+24;
+        minX-=margin;maxX+=margin;minZ-=margin;maxZ+=margin;
+        if(lo!=null && hi!=null && lo.getX()<hi.getX() && lo.getZ()<hi.getZ()) {
+            // A spiral stair may start across the pit even when the rim is directly overhead.
+            // Reserve a crossing at each end and room for the rising diagonal steps and turns.
+            // Keep the same node budget and only include the pit if the usual margin misses it.
+            int perimeter=2*((hi.getX()-lo.getX())+(hi.getZ()-lo.getZ()));
+            maxWalk=Math.max(maxWalk,perimeter+3F*(maxY-minY)+16);
+            minX=Math.min(minX,lo.getX()-2);maxX=Math.max(maxX,hi.getX()+2);
+            minZ=Math.min(minZ,lo.getZ()-2);maxZ=Math.max(maxZ,hi.getZ()+2);
+        }
         // PathNavigationRegion snapshots only already-loaded chunks using ChunkSource.getChunkNow.
-        var region=new LoadedRegion(level,new BlockPos(minX-margin,minY-margin,minZ-margin),
-                new BlockPos(maxX+margin,maxY+margin,maxZ+margin),excavated);
+        var region=new LoadedRegion(level,new BlockPos(minX,minY-margin,minZ),
+                new BlockPos(maxX,maxY+margin,maxZ),excavated);
         var original=v.getNavigation().getNodeEvaluator();
         var evaluator=excavated==null ? new WalkNodeEvaluator() : new WalkNodeEvaluator() {
             @Override public net.minecraft.world.level.pathfinder.Node getStart() { return getStartNode(start); }
@@ -52,7 +68,7 @@ final class FishingRoute {
         evaluator.setCanFloat(original.canFloat());evaluator.setCanWalkOverFences(original.canWalkOverFences());
         var finder=new PathFinder(evaluator,Math.min(6144,Math.max(384,20*distance)));
         // Vanilla caps walked path length as well as straight-line distance. Allow ordinary detours.
-        var path=finder.findPath(region,v,goals,distance*1.65F+24,0,1F);
+        var path=finder.findPath(region,v,goals,maxWalk,0,1F);
         if(path==null || !path.canReach() || path.getNodeCount()==0) return null;
         List<BlockPos> stops=new ArrayList<>();
         for(int i=0;i<path.getNodeCount();i++) {

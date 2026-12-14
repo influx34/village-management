@@ -35,6 +35,11 @@ final class Quarry {
         final BlockPos lo,hi;
         final Item pick;
         final Set<BlockPos> tested=new HashSet<>();
+        final java.util.LinkedHashSet<BlockPos> gaps=new java.util.LinkedHashSet<>();
+        final java.util.NavigableSet<Integer> deferred=new java.util.TreeSet<>();
+        BlockPos repair;
+        int workSinceCheck;
+        int lastCompleted=Integer.MAX_VALUE;
         int y;
         boolean skipped;
         Cursor(BlockPos lo,BlockPos hi,Item pick) {
@@ -42,7 +47,11 @@ final class Quarry {
             y=hi.getY();
         }
         void layer(int next) {
-            if(y!=next) tested.clear();
+            if(y!=next) {
+                tested.clear();
+                gaps.clear();
+                repair=null;
+            }
             y=next;
         }
     }
@@ -153,10 +162,14 @@ final class Quarry {
                         var state=section.getBlockState(x&15,y&15,z&15);
                         if(!natural(state)) continue;
                         BlockPos pos=new BlockPos(x,y,z);
-                        if(pos.equals(tread) || cursor.tested.contains(pos) || QuarryStairs.protectedStep(level,v,pos)) continue;
+                        if(pos.equals(tread) || cursor.tested.contains(pos)) continue;
+                        if(QuarryStairs.protectedStep(level,v,pos)) {
+                            cursor.deferred.add(y);
+                            continue;
+                        }
                         var miss=unavailable.get(pos);
                         if(miss!=null) {
-                            if(miss.noSide) cursor.skipped=true;
+                            if(miss.noSide) {cursor.skipped=true;cursor.deferred.add(y);}
                             continue;
                         }
                         // Buried rock is never a reachable work face. Read its neighbors from this chunk first.
@@ -165,7 +178,7 @@ final class Quarry {
                             if(findings!=null && OreTypes.contains(state) && findings.needsSample(state.getBlock(),pos)
                                     && noticeChecks<8 && eligible(level,pos,state,v,lo,hi)) {
                                 noticeChecks++;
-                                if(canSeeOre(level,v,pos) || FishingRoute.plan(level,v,MiningFooting.sides(level,v,pos))!=null) {
+                                if(canSeeOre(level,v,pos) || FishingRoute.quarry(level,v,MiningFooting.sides(level,v,pos),lo,hi)!=null) {
                                     findings.record(state.getBlock(),pos);
                                     data.setDirty();
                                 } else unavailable.put(pos,new Miss(level.getGameTime()+60,false));
@@ -179,10 +192,18 @@ final class Quarry {
                         return null;
                     }
                 }
-                candidates.sort(Comparator.comparingDouble(v.blockPosition()::distSqr));
-                BlockPos gap=null;
+                BlockPos here=v.blockPosition(),fixing=cursor.repair;
+                // Prefer the current stance to walking onto our next target. The full
+                // collision, sightline and escape checks are still mandatory in plan().
+                candidates.sort(Comparator.comparingInt((BlockPos p)->{
+                    if(p.equals(fixing)) return -1;
+                    return Math.abs(p.getX()-here.getX())+Math.abs(p.getZ()-here.getZ())==1
+                            && here.getY()>=p.getY()-2 && here.getY()<=p.getY()+1 ? 0:1;
+                }).thenComparingDouble(here::distSqr));
+                boolean blocked=false;
                 for(BlockPos pos:candidates) {
                     if(!eligible(level,pos,level.getBlockState(pos),v,lo,hi)) {
+                        blocked=true;
                         if(assigned && touchesFluid(level,pos)) {
                             if(fluidChecks>=2) return continueSearch(shift,y);
                             fluidChecks++;
@@ -196,20 +217,34 @@ final class Quarry {
                     if(site!=null) {
                         if(shift!=null) shift.stairNotice="";
                         cursor.tested.clear();
+                        cursor.gaps.clear();
+                        cursor.repair=null;
                         cursor.skipped=false;
                         sites.put(v,site);
                         return pos;
                     }
                     cursor.tested.add(pos);
                     cursor.skipped=true;
-                    if(gap==null && assigned && pos.distSqr(v.blockPosition())<=25) gap=pos;
+                    if(assigned) cursor.gaps.add(pos);
                     if(++noticeChecks>=8) break;
                 }
-                if(gap!=null && QuarryStairs.tryBridge(level,v,shift,gap)) {
-                    cursor.tested.remove(gap);
-                    return null;
-                }
                 if(noticeChecks>=8) return continueSearch(shift,y);
+                // Only build after exhausting the ordinary walking options. Keep the
+                // repair target across ticks so a long approach can actually finish.
+                int attempts=0;
+                var gaps=cursor.gaps.iterator();
+                while(gaps.hasNext()) {
+                    if(attempts++>=2) return continueSearch(shift,y);
+                    BlockPos gap=gaps.next();
+                    gaps.remove();
+                    if(assigned && eligible(level,gap,level.getBlockState(gap),v,lo,hi)
+                            && QuarryStairs.tryBridge(level,v,shift,gap)) {
+                        cursor.repair=gap;
+                        cursor.tested.remove(gap);
+                        return null;
+                    }
+                }
+                if(blocked || !cursor.tested.isEmpty()) cursor.deferred.add(y);
             }
         }
         cursors.remove(v);
@@ -218,6 +253,20 @@ final class Quarry {
             shift.stairNotice=MiningFooting.NO_SIDE;
         }
         return null;
+    }
+    // A new floor can expose a safe side of an old ledge. Revisit only levels
+    // that were actually skipped, not the entire pit after every block.
+    static void mined(Villager worker,BlockPos pos) {
+        Cursor c=cursors.get(worker);
+        if(c==null) return;
+        boolean changedLayer=pos.getY()<c.lastCompleted;
+        c.lastCompleted=pos.getY();
+        c.deferred.remove(pos.getY());
+        if(c.deferred.isEmpty() || c.deferred.last()<=pos.getY()) return;
+        if(++c.workSinceCheck>=10 || changedLayer) {
+            c.workSinceCheck=0;
+            c.layer(c.deferred.pollLast());
+        }
     }
     private static BlockPos continueSearch(WorkData.Shift shift,int y) {
         if(shift!=null) {
@@ -241,7 +290,7 @@ final class Quarry {
             return new Site(lo,hi,target,v.blockPosition(),null);
         var sides=MiningFooting.sides(level,v,target);
         while(!sides.isEmpty()) {
-            var route=FishingRoute.plan(level,v,sides);
+            var route=FishingRoute.quarry(level,v,sides,lo,hi);
             if(route==null) break;
             BlockPos feet=route.destination();
             if(QuarryStairs.exitFrom(level,v,feet,target,lo,hi)) return new Site(lo,hi,target,feet,route);
@@ -366,7 +415,7 @@ final class Quarry {
         if(!shaft) {
             var entrance=tread(s.lo,s.hi,s.hi.getY());
             if(entrance==null) entrance=pos.atY(s.hi.getY());
-            var route=FishingRoute.plan(level,v,QuarryStairs.rim(level,s,entrance));
+            var route=FishingRoute.quarry(level,v,QuarryStairs.rim(level,s,entrance),s.lo,s.hi);
             if(route!=null) JobOperations.walkForWork(v,new net.minecraft.world.entity.ai.memory.WalkTarget(route.next(v),.65F,0),20);
             s.stairNotice=route==null?"Maden çıkışına yürünebilir merdiven arıyor.":"Merdivenden yüzeye çıkıyor.";
             return true;

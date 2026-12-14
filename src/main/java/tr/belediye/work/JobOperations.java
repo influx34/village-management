@@ -105,6 +105,14 @@ public final class JobOperations {
         return current!=null && current.walk!=null && v.tickCount<current.until;
     }
 
+    static boolean reachedWorkStep(Villager v) {
+        var current=approaches.get(v);
+        if(current==null || current.walk==null || v.tickCount>=current.until || !v.onGround()) return false;
+        var feet=current.walk.getTarget().currentBlockPosition();
+        if(v.blockPosition().distManhattan(feet)>current.walk.getCloseEnoughDist()) return false;
+        return !current.center || v.position().distanceToSqr(Vec3.atBottomCenterOf(feet))<=.01;
+    }
+
     public static void attendCustomer(Villager v,net.minecraft.server.level.ServerPlayer customer) {
         releaseFocus(v);
         holdPosition(v);

@@ -36,6 +36,8 @@ final class WorkData extends SavedData {
         final java.util.LinkedHashSet<BlockPos> depots = new java.util.LinkedHashSet<>();
         UUID depotOwner;
         int remaining, finishTick, travelSeconds, retry;
+        // One extra decision after successful work. Never persisted across a reload.
+        boolean continueWork;
         boolean paused;
         boolean unloading;
         boolean replant;

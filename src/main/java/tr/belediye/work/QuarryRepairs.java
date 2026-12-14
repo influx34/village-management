@@ -4,6 +4,8 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -15,6 +17,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.FallingBlock;
 import net.minecraft.world.phys.AABB;
@@ -24,8 +27,9 @@ import tr.belediye.core.VillageService;
 /** Small, local repairs. Never excavate, replace a solid block, or create material. */
 final class QuarryRepairs {
     private QuarryRepairs() {}
-    private record Support(BlockPos pos,BlockPos face,long until) {}
-    private static final Map<Villager,Support> supports=new WeakHashMap<>();
+    private static final int MAX_SPAN=4;
+    private record Support(BlockPos face,long until) {}
+    private static final Map<Villager,Map<BlockPos,Support>> supports=new WeakHashMap<>();
     private static final class Walk {
         final Set<BlockPos> visited=new HashSet<>();
         long lastProgress, retryAfter;
@@ -53,8 +57,9 @@ final class QuarryRepairs {
     }
 
     static boolean protectedStep(ServerLevel l,Villager v,BlockPos pos) {
-        var support=supports.get(v);
-        return support!=null && support.pos.equals(pos) && l.getGameTime()<support.until
+        var active=supports.get(v);
+        var support=active==null?null:active.get(pos);
+        return support!=null && l.getGameTime()<support.until
                 && l.hasChunkAt(support.face) && Quarry.natural(l.getBlockState(support.face));
     }
 
@@ -90,36 +95,89 @@ final class QuarryRepairs {
         return true;
     }
 
-    // Join a reachable landing to the face by a single step. Standard perimeter
-    // stairs handle longer descents. Never rely on the block that will be mined.
+    // Search backwards from the work face. Lay just the first block from a real,
+    // reachable landing, then verify the changed terrain again on the next pass.
     static boolean bridge(ServerLevel l,Villager v,WorkData.Shift s,BlockPos target) {
-        if(!inside(l,s,target) || !Quarry.natural(l.getBlockState(target)) || v.blockPosition().distSqr(target)>100) return false;
+        if(!inside(l,s,target) || !Quarry.natural(l.getBlockState(target))) return false;
         var material=QuarryStairs.cheapest(s,v,true);
         if(material.isEmpty()) return false;
-        for(var d:Direction.Plane.HORIZONTAL) {
-            var feet=target.relative(d);
-            var pos=feet.below();
-            if(!inside(l,s,pos) || !l.isEmptyBlock(pos) || !l.isEmptyBlock(feet) || !l.isEmptyBlock(feet.above())
-                    || !free(l,v,pos) || !dry(l,pos) || !dry(l,feet)) continue;
-            var center=Vec3.atBottomCenterOf(feet);
-            if(!LaborService.canWorkFrom(v,target,center,center.add(0,v.getEyeHeight(),0))) continue;
-            var landings=approaches(l,v,pos);
-            landings.removeIf(p->p.getY()<feet.getY()-1 || p.getY()>feet.getY()+1
-                    || p.getX()==target.getX() && p.getZ()==target.getZ());
-            var route=FishingRoute.plan(l,v,landings);
-            if(route==null || !QuarryStairs.exitFrom(l,v,route.destination(),target,s.lo,s.hi)) continue;
-            if(!landings.contains(v.blockPosition())) {
-                if(!canApproach(v,pos,l.getGameTime())) continue;
-                JobOperations.walkToMiningSide(v,route.next(v));
-                working(s,"Geçiş için basamak kuracağı yere gidiyor.",pos);
-                return true;
+        var active=supports.computeIfAbsent(v,key->new HashMap<>());
+        active.keySet().removeIf(p->!inside(l,s,p) || !Quarry.natural(l.getBlockState(p)));
+        // Never build another bridge to recover a bridge. Released supports can
+        // be dug normally, from the same landing used to place them.
+        if(active.containsKey(target)) return false;
+        int spent=0;
+        for(var support:active.values()) if(support.face.equals(target)) spent++;
+        int limit=Math.min(MAX_SPAN-spent,available(s,v));
+        if(limit<=0) return false;
+        var frontier=new LinkedHashSet<BlockPos>();
+        for(int drop=0;drop<=2;drop++) for(var d:Direction.Plane.HORIZONTAL) {
+            BlockPos feet=target.relative(d).below(drop);
+            if(!spanCell(l,v,s,feet.below(),target)) continue;
+            Vec3 center=Vec3.atBottomCenterOf(feet);
+            if(LaborService.canWorkFrom(v,target,center,center.add(0,v.getEyeHeight(),0))) frontier.add(feet.below());
+        }
+        var visited=new HashSet<>(frontier);
+        for(int distance=1;distance<=limit && !frontier.isEmpty();distance++) {
+            var landings=new LinkedHashMap<BlockPos,BlockPos>();
+            for(var pos:frontier) for(var p:approaches(l,v,pos)) {
+                if(p.getX()==target.getX() && p.getZ()==target.getZ()) continue;
+                // A one-block jump needs headroom above the lower of the two feet.
+                if(p.getY()==pos.getY() && !l.isEmptyBlock(p.above(2))
+                        || p.getY()==pos.getY()+2 && !l.isEmptyBlock(pos.above(3))) continue;
+                landings.putIfAbsent(p,pos);
             }
-            if(place(l,v,s,pos,material,"Boşluğa bir geçiş basamağı yerleştirdi.")) {
-                supports.put(v,new Support(pos,target,l.getGameTime()+400));
-                return true;
+            for(int attempt=0;attempt<3 && !landings.isEmpty();attempt++) {
+                var route=FishingRoute.quarry(l,v,landings.keySet(),s.lo,s.hi);
+                if(route==null) break;
+                var landing=route.destination();
+                var pos=landings.remove(landing);
+                if(!QuarryStairs.exitFrom(l,v,landing,target,s.lo,s.hi)) continue;
+                if(!landing.equals(v.blockPosition()) || !MiningFooting.ready(l,v,pos)) {
+                    if(!canApproach(v,pos,l.getGameTime())) continue;
+                    JobOperations.walkToMiningSide(v,route.next(v));
+                    working(s,"Geçiş için basamak kuracağı yere gidiyor.",pos);
+                    return true;
+                }
+                if(place(l,v,s,pos,material,"Boşluğa bir geçiş basamağı yerleştirdi.")) {
+                    var lock=new Support(target,l.getGameTime()+600);
+                    active.replaceAll((p,old)->old.face.equals(target)?lock:old);
+                    active.put(pos,lock);
+                    return true;
+                }
             }
+            if(distance==limit) break;
+            var next=new LinkedHashSet<BlockPos>();
+            for(var pos:frontier) for(var d:Direction.Plane.HORIZONTAL) {
+                var p=pos.relative(d);
+                if(visited.add(p) && spanCell(l,v,s,p,target)) next.add(p);
+            }
+            frontier=next;
         }
         return false;
+    }
+
+    private static int available(WorkData.Shift s,Villager v) {
+        int count=s.stepStock.getCount();
+        for(var stack:s.extraStepStock) count+=stack.getCount();
+        var bag=v.getInventory();
+        for(int i=0;i<bag.getContainerSize() && count<MAX_SPAN;i++) {
+            var item=bag.getItem(i);
+            if(QuarryStairs.stone(item) || item.is(Items.DIRT) && !item.hasTag()) count+=item.getCount();
+        }
+        return count;
+    }
+
+    private static boolean spanCell(ServerLevel l,Villager v,WorkData.Shift s,BlockPos p,BlockPos target) {
+        if(!inside(l,s,p) || p.getX()==target.getX() && p.getZ()==target.getZ()
+                || !l.isEmptyBlock(p) || !l.isEmptyBlock(p.above()) || !l.isEmptyBlock(p.above(2))) return false;
+        // Do not seal a traversable passage, cover the stairwell or build over a worker.
+        for(int i=0;i<=2;i++) {
+            var step=p.below(i);
+            if(step.equals(Quarry.tread(s.lo,s.hi,step.getY()))) return false;
+        }
+        return !FishingSite.stand(l,p) && !FishingSite.stand(l,p.below())
+                && dry(l,p) && dry(l,p.above()) && free(l,v,p);
     }
 
     private static boolean dry(ServerLevel l,BlockPos p) {
@@ -172,7 +230,7 @@ final class QuarryRepairs {
             options.addAll(feet);
         }
         options.remove(v.blockPosition());
-        var route=FishingRoute.plan(l,v,options);
+        var route=FishingRoute.quarry(l,v,options,s.lo,s.hi);
         if(route==null || !canApproach(v,wet,l.getGameTime())) return false;
         JobOperations.walkToMiningSide(v,route.next(v));
         working(s,lava?"Lav kaynağını kapatmak için kuru zemine gidiyor.":"Su kaynağını kapatmaya gidiyor.",wet);

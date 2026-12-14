@@ -107,7 +107,7 @@ final class QuarryStairs {
         }
         var shift=WorkData.get(l.getServer()).shifts.get(v.getUUID());
         if(shift==null || !lo.equals(shift.lo) || !hi.equals(shift.hi)) return true;
-        return FishingRoute.plan(l,v,rim(l,shift,top),start,target)!=null;
+        return FishingRoute.plan(l,v,rim(l,shift,top),start,target,lo,hi)!=null;
     }
     static boolean dryShaft(ServerLevel l,BlockPos column,int exitY,BlockPos mined) {
         if(!l.hasChunkAt(column)) return false;
@@ -154,7 +154,7 @@ final class QuarryStairs {
                 BlockPos here=v.blockPosition();
                 boolean outside=here.getX()<s.lo.getX() || here.getX()>s.hi.getX() || here.getZ()<s.lo.getZ() || here.getZ()>s.hi.getZ();
                 if(outside && y<top.getY()-2 && here.distSqr(top)>25) {
-                    var route=FishingRoute.plan(l,v,entrance);
+                    var route=FishingRoute.quarry(l,v,entrance,s.lo,s.hi);
                     if(route==null || !QuarryRepairs.canApproach(v,top,l.getGameTime()))
                         return blocked(s,"Maden girişine yürünebilir yol arıyor.");
                     JobOperations.walkForWork(v,new WalkTarget(route.next(v),.62F,0),20);
@@ -201,7 +201,7 @@ final class QuarryStairs {
                 return wait(s,"Maden merdivenini onarıyor.");
             }
             var goals=upgrade?MiningFooting.sides(l,v,pos):placementSides(l,v,pos);
-            var route=FishingRoute.plan(l,v,goals);
+            var route=FishingRoute.quarry(l,v,goals,s.lo,s.hi);
             if(route!=null && QuarryRepairs.canApproach(v,pos,l.getGameTime())) {
                 if(upgrade) JobOperations.walkToMiningSide(v,route.next(v));
                 else JobOperations.walkForWork(v,new WalkTarget(route.next(v),.62F,0),20);
