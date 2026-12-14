@@ -1,0 +1,55 @@
+// 1.21 stores enchantments in the world's dynamic registry. Do not retain
+// references to a world after the integrated server has stopped.
+ext.adapt121 = { File dir ->
+    def base=new File(dir,'tr/belediye')
+    fileTree(base).matching{include '**/*.java'}.each {f ->
+        def text=f.getText('UTF-8').replace('\r\n','\n')
+        def updated=text.replace('new ResourceLocation("belediye",','ResourceLocation.fromNamespaceAndPath("belediye",')
+            .replace('new ResourceLocation("minecraft",','ResourceLocation.fromNamespaceAndPath("minecraft",')
+            .replace('new ResourceLocation(id.getNamespace(),','ResourceLocation.fromNamespaceAndPath(id.getNamespace(),')
+            .replace('new ResourceLocation(', 'ResourceLocation.parse(')
+        if(text!=updated) f.setText(updated,'UTF-8')
+    }
+    def edit={ path, op ->
+        def f=new File(base,path)
+        f.setText(op(f.getText('UTF-8').replace('\r\n','\n')), 'UTF-8')
+    }
+    edit('core/WorkerEquipment.java'){it.replace('held.hurtAndBreak(1,v.getRandom(),null,()->{});','held.hurtAndBreak(1,level,null,item->{});')}
+    edit('core/ResidentWishes.java'){it.replace('box.isRecordPlaying()', 'box.getSongPlayer().isPlaying()')}
+    edit('work/JobOperations.java') {s ->
+        s.replace('EnchantmentHelper.getItemEnchantmentLevel(Enchantments.', 'enchantLevel(Enchantments.')
+         .replace('    static int fishingTicks(','''    private static int enchantLevel(net.minecraft.resources.ResourceKey<net.minecraft.world.item.enchantment.Enchantment> key,ItemStack tool) {
+        for(var entry:tool.getEnchantments().entrySet()) if(entry.getKey().is(key)) return entry.getIntValue();
+        return 0;
+    }
+    static int fishingTicks(''')
+    }
+    edit('core/MerchantParcel.java'){it.replace('EnchantmentInstance(Enchantments.PROTECTION,', 'EnchantmentInstance(server.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT).getHolderOrThrow(Enchantments.PROTECTION),')}
+    edit('client/VillageLabels.java'){ s ->
+        s.replace('var enchant=BuiltInRegistries.ENCHANTMENT.getOptional(id);','String enchantmentKey=id.toLanguageKey("enchantment");')
+         .replace('enchant.isPresent() && I18n.exists(enchant.get().getDescriptionId())','I18n.exists(enchantmentKey)')
+         .replace('I18n.get(enchant.get().getDescriptionId())','I18n.get(enchantmentKey)')
+    }
+    edit('Belediye.java'){s ->
+        s.replace('ServerLifecycleEvents.SERVER_STOPPED.register(server -> {ResidentConversation.clear();','''ServerLifecycleEvents.SERVER_STARTING.register(tr.belediye.core.LibrarianCatalog::start);
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> {tr.belediye.core.LibrarianCatalog.stop();ResidentConversation.clear();''')
+    }
+    edit('core/LibrarianCatalog.java'){s ->
+        s.replace('final class LibrarianCatalog {','''public final class LibrarianCatalog {
+    private static net.minecraft.core.Registry<Enchantment> registry;
+    public static void start(net.minecraft.server.MinecraftServer server) {
+        registry=server.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT);
+        Index.SORTED=Index.build();
+        Index.BY_ID=Index.byId();
+    }
+    public static void stop(){ Index.BY_ID=Map.of();Index.SORTED=List.of();registry=null; }''')
+        .replace('int price, Enchantment enchantment)', 'int price, net.minecraft.core.Holder<Enchantment> enchantment)')
+        .replace('static final List<Edition> SORTED = build();', 'static List<Edition> SORTED = List.of();')
+        .replace('static final Map<String,Edition> BY_ID = byId();','static Map<String,Edition> BY_ID = Map.of();')
+        .replace('BuiltInRegistries.ENCHANTMENT','registry')
+        .replace('Component.translatable(enchant.getDescriptionId()).getString()', 'enchant.description().getString()')
+        .replace('price(enchant,rank),enchant)', 'price(enchant,rank),registry.wrapAsHolder(enchant))')
+        .replace('enchant == Enchantments.MENDING','registry.wrapAsHolder(enchant).is(Enchantments.MENDING)')
+        .replace('enchant.isTreasureOnly()', 'registry.wrapAsHolder(enchant).is(net.minecraft.tags.EnchantmentTags.TREASURE)')
+    }
+}

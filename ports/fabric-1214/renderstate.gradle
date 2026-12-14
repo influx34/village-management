@@ -1,0 +1,76 @@
+// Starting with 1.21.2 rendering happens against an extracted per-frame state.
+ext.adaptRenderState = { File root ->
+    fileTree(root).matching{ include '**/*.java' }.each { File source ->
+        def original=source.getText('UTF-8').replace('\r\n','\n')
+        def text=original.replace('registryOrThrow(', 'lookupOrThrow(')
+            .replace('getHolderOrThrow(', 'getOrThrow(')
+            .replaceAll(/BuiltInRegistries\.([A-Z_]+)\.get\(/,'BuiltInRegistries.$1.getValue(')
+            .replaceAll(/InteractionResult\.sidedSuccess\([\w.()]+?\.isClientSide\)/,'InteractionResult.SUCCESS')
+            .replace('.getMinBuildHeight()', '.getMinY()')
+            .replace('.getMaxBuildHeight()-1', '.getMaxY()')
+            .replace('level.getMaxBuildHeight()', '(level.getMaxY()+1)')
+            .replace('.getMinSection()', '.getMinSectionY()')
+            .replace('.getMaxSection()-1', '.getMaxSectionY()')
+            .replace('shearable.shear(SoundSource.NEUTRAL)', 'shearable.shear(level,SoundSource.NEUTRAL,shears)')
+            .replace('import net.minecraft.world.item.EnchantedBookItem;', '')
+            .replace('import net.minecraft.world.item.SuspiciousStewItem;', '')
+            .replace('import net.minecraft.world.item.TieredItem;', '')
+            .replace('EnchantedBookItem.createForEnchantment(', 'net.minecraft.world.item.enchantment.EnchantmentHelper.createBook(')
+            .replace('item instanceof net.minecraft.world.item.EnchantedBookItem', 'item==net.minecraft.world.item.Items.ENCHANTED_BOOK')
+            .replace('item instanceof TieredItem t ? t.getTier().getUses() : Integer.MAX_VALUE', 'item.getDefaultInstance().getMaxDamage()')
+            .replace('item.getDescription()', 'item.getName()')
+            .replace('item().getDescription()', 'item().getName()')
+            .replace(')).getDescription()', ')).getName()')
+            .replace('SoundEvents.GENERIC_EAT,', 'SoundEvents.GENERIC_EAT.value(),')
+            .replace('v.teleportTo(destination,x,pos.getY(),z,Set.of(),v.getYRot(),v.getXRot())', 'v.teleportTo(destination,x,pos.getY(),z,Set.of(),v.getYRot(),v.getXRot(),false)')
+            .replace('params.getParameter(LootContextParams.ORIGIN)', 'params.contextMap().getOrThrow(LootContextParams.ORIGIN)')
+            .replace('crop.isSolidRender(level,p)', 'crop.isSolidRender()')
+            // 1.21.4 moved pick-block calls to the state. Planting never copies block entity data.
+            .replace('state.getBlock().getCloneItemStack(level,pos,state)', 'state.getCloneItemStack(level,pos,false)')
+            .replace('crop.getCloneItemStack(l,p,state)', 'state.getCloneItemStack(l,p,false)')
+            .replace('s.getBlock().getCloneItemStack(level,p,s)', 's.getCloneItemStack(level,p,false)')
+            .replace('var feature=registry.get(key);', 'var feature=registry.getValue(key);')
+        switch(source.name) {
+            case 'JobRobe.java':
+                text=text.replace('getPixelRGBA(', 'getPixel(').replace('setPixelRGBA(', 'setPixel(')
+                    .replace('NativeImage stores channels as ABGR.', 'NativeImage exposes ARGB.')
+                    .replace('(blue<<16)|(g<<8)|red', '(red<<16)|(g<<8)|blue')
+                    .replace('private final int color;', 'private final int color; private boolean registered;')
+                    .replace('if(textures.getTexture(robe.dyed,null)==null) textures.register(robe.dyed,robe);', 'if(!robe.registered) { textures.registerAndLoad(robe.dyed,robe); robe.registered=true; }')
+                    .replace('protected TextureImage getTextureImage(ResourceManager resources)', 'public net.minecraft.client.renderer.texture.TextureContents loadContents(ResourceManager resources) throws IOException')
+                    .replace('TextureImage source=super.getTextureImage(resources);', 'var source=super.loadContents(resources);')
+                    .replace('var image=source.getImage();', 'var image=source.image();')
+                    .replace('} catch(IOException error) {','} catch(RuntimeException error) {')
+                    .replace('return new TextureImage(error);','throw error;')
+                break
+            case 'WorkerArms.java':
+                text=text.replace('import net.minecraft.client.renderer.ItemInHandRenderer;','')
+                    .replace('VillagerModel<?> model,Villager v,ItemInHandRenderer items','VillagerModel model,net.minecraft.client.renderer.entity.state.VillagerRenderState v,WorkerVisual visual')
+                    .replace('Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(v).getTextureLocation(v)','visual.skin()')
+                    .replace('((ResidentOutfit)v).belediye$outfit()','visual.role()')
+                    .replace('v.getMainArm()==HumanoidArm.LEFT','visual.left()')
+                    .replace('WorkerEquipment.swingPhase(v,partial)','visual.swing()')
+                    .replace('v.isInvisible()', 'v.isInvisible')
+                    .replaceAll(/(?s)items\.renderItem\(v,tool,.*?left,pose,buffers,light\);/,'visual.renderTool().render(pose,buffers,light,net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY);')
+                    .replace('rest.x/16f','rest.x()/16f').replace('rest.y/16f','rest.y()/16f').replace('rest.z/16f','rest.z()/16f')
+                break
+            case 'CoinItem.java':
+                text=text.replace('new Properties().stacksTo(1)', 'new Properties().setId(net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.ITEM,Belediye.id("madeni_para"))).stacksTo(1)')
+                break
+            case 'Belediye.java':
+                text=text.replace('new BlockItem(DESK, new Item.Properties())', 'new BlockItem(DESK, new Item.Properties().setId(ResourceKey.create(Registries.ITEM,deskId)).useBlockDescriptionPrefix())')
+                    .replace('new BlockItem(TREASURY,new Item.Properties())', 'new BlockItem(TREASURY,new Item.Properties().setId(ResourceKey.create(Registries.ITEM,chestId)).useBlockDescriptionPrefix())')
+                break
+            case 'ManagementDesk.java':
+            case 'TreasuryChest.java':
+                def id=source.name=='ManagementDesk.java'?'yonetim_masasi':'belediye_kasasi'
+                text=text.replace('.noOcclusion().pushReaction(', '.setId(net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.BLOCK,Belediye.id("'+id+'"))).noOcclusion().pushReaction(')
+                break
+            case 'MineProducts.java':
+                text=text.replace('var drops=tables.computeIfAbsent(block.getLootTable().location(),key->{',
+                        'var drops=block.getLootTable().isEmpty()?Set.<String>of():tables.computeIfAbsent(block.getLootTable().get().location(),key->{')
+                break
+        }
+        if(text!=original)source.setText(text,'UTF-8')
+    }
+}

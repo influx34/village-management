@@ -42,8 +42,12 @@ For **Fabric 1.21 and 1.21.1**, use beta.2 or newer for the updated villager clo
 
 For [1.21.2 and 1.21.3](fabric-1212/README.md), use Gradle 8.10.2 and Java 21. This adapter uses the new villager render state and ingredient format.
 
+For [1.21.4](fabric-1214/README.md), use Gradle 8.11.1 and Java 21. This build includes the new item model definitions.
+
 ## Additional Forge and NeoForge builds
 
 The [Forge adapter for Minecraft 1.17.1 and 1.18.x](forge-pre119/README.md) uses Java 17. The [NeoForge adapter for 1.20.5 and 1.20.6](neo-components/README.md) uses Java 21 and the matching NeoForge server libraries. Minecraft 1.20.5 was tested with NeoForge 20.5.21-beta.
+
+The [Forge 1.20.6](forge-components/README.md) and [NeoForge 1.21 and 1.21.1](neo-121/README.md) adapters use Java 21 and Gradle 8.7. Follow each module's instructions for the game libraries. Only the mod JAR belongs in the mods directory.
 
 These builds include the village professions, municipal desk, currency and trading systems. They omit the optional Jade and Carry On integrations. The dedicated server checks leave client rendering, real multiplayer sessions and third-party mod compatibility to be tested separately.

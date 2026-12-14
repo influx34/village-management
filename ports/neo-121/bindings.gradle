@@ -1,0 +1,82 @@
+// Keep callbacks and codec payloads local to this loader. All changes apply to generated copies.
+ext.bindNeoForge = { File root ->
+        def adapt = { String text, String start, String after, String replacement ->
+            int left = text.indexOf(start), right = text.indexOf(after, left)
+            if (left < 0 || right < 0 || text.indexOf(start, left+1)>=0)
+                throw new GradleException("Shared loader binding changed: "+start)
+            text.substring(0,left) + replacement + text.substring(right)
+        }
+
+        fileTree(root).matching { include '**/*.java' }.each { f ->
+            String s = f.getText('UTF-8').replace('\r\n','\n')
+            if (f.name == 'VillagerOutfitLayerMixin.java') {
+                // The 1.21 rendering layer accepts packed ARGB instead of separate RGB values.
+                f.setText(s.replace('LivingEntity;FFF)V', 'LivingEntity;I)V'), 'UTF-8')
+                return
+            }
+            if (!s.contains('net.fabricmc.') && !s.contains('net.minecraftforge.')) return
+            if (f.name == 'Belediye.java') {
+                s = s.replace('import net.fabricmc.api.ModInitializer;\n','')
+                     .replace('import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents;\n','')
+                     .replace('class Belediye implements ModInitializer', 'class Belediye')
+                     .replace('static final CoinItem COIN = new CoinItem();','static CoinItem COIN;')
+                     .replace('static final ManagementDesk DESK = new ManagementDesk();','static ManagementDesk DESK;')
+                     .replace('static final TreasuryChest TREASURY = new TreasuryChest();','static TreasuryChest TREASURY;')
+                s = adapt(s, '    @Override\n    public void onInitialize()', '        LaborService.register();',
+                        '    public static void registerGameplay() {\n')
+                s = adapt(s, '        var deskId = id("yonetim_masasi");', '        ServerPlayNetworking.registerGlobalReceiver', '')
+            }
+            if (f.name == 'PersonalDepots.java') {
+                s = s.replaceAll('(?m)^import net[.]fabricmc[.]fabric[.]api[.]transfer[.].*;\n','')
+                s = adapt(s,'        ItemStorage.SIDED.registerForBlockEntities','        ServerTickEvents.END_SERVER_TICK.register','')
+            }
+            if (f.name == 'PenInteraction.java') {
+                s = s.replace('import net.fabricmc.fabric.api.event.player.UseEntityCallback;\n','')
+                s = adapt(s, '            // Fabric invokes this callback','            if(action==InteractionResult.PASS && onPass',
+                        '            InteractionResult action=actor.interactOn(animal,InteractionHand.MAIN_HAND);\n')
+            }
+
+            s=s.replace('net.fabricmc.fabric.api.entity.FakePlayer;', 'net.neoforged.neoforge.common.util.FakePlayer;')
+               .replace('FakePlayer.get(', 'net.neoforged.neoforge.common.util.FakePlayerFactory.get(')
+               .replace('net.minecraftforge.api.distmarker.', 'net.neoforged.api.distmarker.')
+               .replace('net.minecraftforge.eventbus.api.', 'net.neoforged.bus.api.')
+               .replace('net.minecraftforge.fml.', 'net.neoforged.fml.')
+               .replace('net.minecraftforge.', 'net.neoforged.neoforge.')
+               .replace('MinecraftForge','NeoForge')
+            if (f.name == 'ForgeBootstrap.java') {
+                s=s.replace('import net.neoforged.fml.javafmlmod.FMLJavaModLoadingContext;', 'import net.neoforged.bus.api.IEventBus;')
+                   .replace('public ForgeBootstrap() {', 'public ForgeBootstrap(IEventBus bus) {')
+                   .replace('var bus = FMLJavaModLoadingContext.get().getModEventBus();','')
+                   .replace('ForgeNetwork.register();','bus.addListener(Wire::register);')
+                   .replace('event.getTabKey().equals(CreativeModeTabs.FUNCTIONAL_BLOCKS)',
+                       'event.getTabKey().location().equals(net.minecraft.resources.ResourceLocation.withDefaultNamespace("functional_blocks"))')
+                   .replace('Mod.EventBusSubscriber', 'net.neoforged.fml.common.EventBusSubscriber')
+            }
+            if (f.name == 'ForgeEvents.java') {
+                s=s.replace('import net.neoforged.neoforge.event.TickEvent;','import net.neoforged.neoforge.event.tick.ServerTickEvent;\nimport net.neoforged.neoforge.event.tick.LevelTickEvent;')
+                   .replace('TickEvent.ServerTickEvent event','ServerTickEvent.Post event')
+                   .replace('TickEvent.LevelTickEvent event','LevelTickEvent.Post event')
+                   .replace('if (event.phase != TickEvent.Phase.END) return;', '')
+                   .replace('event.phase != TickEvent.Phase.END || !(event.level instanceof', '!(event.getLevel() instanceof')
+            }
+            if (f.name == 'ForgeClientHooks.java') {
+                s=s.replace('import net.neoforged.neoforge.event.TickEvent;','import net.neoforged.neoforge.client.event.ClientTickEvent;')
+                   .replace('TickEvent.ClientTickEvent event','ClientTickEvent.Post event')
+                   .replace('if (event.phase == TickEvent.Phase.END) callback.accept','callback.accept')
+            }
+            def aliases=[
+                ForgeClientHooks: ['ClientModInitializer','ClientTickEvents','ClientPlayConnectionEvents','ScreenEvents','Screens'],
+                ForgeNetwork: ['ServerPlayNetworking','ClientPlayNetworking','PacketByteBufs'],
+                ForgeEvents: ['ServerChunkEvents','ServerEntityEvents','ServerTickEvents','ServerLifecycleEvents','ServerWorldEvents',
+                              'ServerPlayConnectionEvents','UseBlockCallback','PlayerBlockBreakEvents']
+            ]
+            aliases.each { owner,names ->
+                names.each { name ->
+                    s = s.replaceAll('net[.]fabricmc[.](?:[a-z0-9_]+[.])*'+name+'\\b','tr.belediye.platform.'+owner+'.'+name)
+                }
+            }
+            if (s.contains('net.fabricmc.')) throw new GradleException("Unmapped loader reference in "+f.name)
+            f.setText(s, 'UTF-8')
+        }
+
+}
