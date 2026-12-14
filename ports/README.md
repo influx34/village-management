@@ -38,6 +38,8 @@ Fabric 1.17 and 1.17.1 use the same earlier Fabric adapter and Java 17. Use Fabr
 
 For [1.20.5 and 1.20.6](fabric-components/README.md) and [1.21 and 1.21.1](fabric-121/README.md), use Gradle 8.7 and Java 21. Each module has its own instructions and Fabric API versions. The 1.21 builds read enchantments from the running world's registry. Test on a separate save before upgrading an existing world.
 
+For [1.21.2 and 1.21.3](fabric-1212/README.md), use Gradle 8.10.2 and Java 21. This adapter uses the new villager render state and ingredient format.
+
 ## Additional Forge and NeoForge builds
 
 The [Forge adapter for Minecraft 1.17.1 and 1.18.x](forge-pre119/README.md) uses Java 17. The [NeoForge adapter for 1.20.5 and 1.20.6](neo-components/README.md) uses Java 21 and the matching NeoForge server libraries. Minecraft 1.20.5 was tested with NeoForge 20.5.21-beta.
