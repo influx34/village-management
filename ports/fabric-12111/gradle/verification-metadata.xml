@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<verification-metadata xmlns="https://schema.gradle.org/dependency-verification">
+  <configuration>
+    <verify-metadata>false</verify-metadata>
+    <verify-signatures>false</verify-signatures>
+    <trusted-artifacts>
+      <!-- Only the direct Fabric artifacts have their expected SHA-256 pinned here.
+           Other libraries use the configured HTTPS repositories and Loom's game hashes. -->
+      <trust name="^(?!fabric-loom$|fabric-loader$|fabric-api$).+$" regex="true"/>
+      <!-- Loom rewrites the already-verified Fabric API for Mojang-named classes locally. -->
+      <trust group="^loom_mappings_1_21_11_layered_hash_\d+_v2\.net\.fabricmc\.fabric-api$" name="^fabric-api$" regex="true"/>
+    </trusted-artifacts>
+  </configuration>
+  <components>
+    <component group="net.fabricmc" name="fabric-loom" version="1.14.10">
+      <artifact name="fabric-loom-1.14.10.jar"><sha256 value="1c90032afed03571d92857a2afa58680be52b36e85ae54b7451a3df68316019d"/></artifact>
+    </component>
+<component group="net.fabricmc.fabric-api" name="fabric-api" version="0.139.4+1.21.11">
+      <artifact name="fabric-api-0.139.4+1.21.11.jar"><sha256 value="3d379228d2b966956b227781c5db2ac8ad89428d4e1f98787baca332a97e9c5e"/></artifact>
+      <artifact name="fabric-api-0.139.4+1.21.11-sources.jar"><sha256 value="65aeab50b55c5d8b9c90c5ca16438b29ffe81d0ab948683fd96bc8078506ac3f"/></artifact>
+    </component>
+<component group="net.fabricmc" name="fabric-loader" version="0.18.3">
+      <artifact name="fabric-loader-0.18.3.jar"><sha256 value="06cb80d99e51912cd2f3802c565d57222239b33db44b3bc54deea0703ff0036c"/></artifact>
+      <artifact name="fabric-loader-0.18.3-sources.jar"><sha256 value="3e34f38cdf04424eaa0d248875b8b107cc796149c3abb2b906176e9a69dd3042"/></artifact>
+    </component>
+  </components></verification-metadata>

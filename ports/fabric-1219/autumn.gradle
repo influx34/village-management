@@ -1,0 +1,31 @@
+// Minecraft 1.21.9 moves GUI input to event objects and defers entity rendering.
+ext.adaptAutumn = { File root ->
+    fileTree(root).matching { include '**/*.java' }.each { File source ->
+        def original=source.getText('UTF-8').replace('\r\n','\n')
+        def text=original.replace('context.player().getServer()', 'context.player().level().getServer()')
+            .replaceAll(/\.isClientSide\b(?!\()/,'.isClientSide()')
+        switch(source.name) {
+            case 'WorkerArms.java':
+                text=text.replace('MultiBufferSource','SubmitNodeCollector')
+                    .replace('visual.renderTool().render(pose,buffers,light,net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY);',
+                        'visual.renderTool().submit(pose,buffers,light,net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY,v.outlineColor);')
+                    .replace('part.render(pose,buffers.getBuffer(RenderType.entityCutoutNoCull(texture)),light,overlay);',
+                        'buffers.submitModelPart(part,pose,RenderType.entityCutoutNoCull(texture),light,overlay,null);')
+                break
+            case 'BelediyeScreen.java':
+            case 'OrderQuantityScreen.java':
+                text=text.replace('.renderOutline(','.submitOutline(')
+                    .replaceAll(/boolean keyPressed\(int key,\s*int scan,\s*int mod(?:s|ifiers)\) \{/, 'boolean keyPressed(net.minecraft.client.input.KeyEvent event) {\n        int key=event.key();')
+                    .replaceAll(/super\.keyPressed\(key,\s*scan,\s*mod(?:s|ifiers)\)/,'super.keyPressed(event)')
+                    .replace('mouseClicked(double x, double y, int button) { return false; }', 'mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) { return false; }')
+                    .replace('mouseClicked(double x,double y,int button) {', 'mouseClicked(net.minecraft.client.input.MouseButtonEvent event,boolean doubleClick) {\n        double x=event.x(),y=event.y(); int button=event.button();')
+                    .replace('mouseDragged(double x,double y,int button,double dx,double dy) {', 'mouseDragged(net.minecraft.client.input.MouseButtonEvent event,double dx,double dy) {\n        double y=event.y(); int button=event.button();')
+                    .replace('mouseReleased(double x,double y,int button) {', 'mouseReleased(net.minecraft.client.input.MouseButtonEvent event) {')
+                    .replace('super.mouseClicked(x,y,button)', 'super.mouseClicked(event,doubleClick)')
+                    .replace('super.mouseDragged(x,y,button,dx,dy)', 'super.mouseDragged(event,dx,dy)')
+                    .replace('super.mouseReleased(x,y,button)', 'super.mouseReleased(event)')
+                break
+        }
+        if(text!=original) source.setText(text,'UTF-8')
+    }
+}

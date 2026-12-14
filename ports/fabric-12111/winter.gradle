@@ -1,0 +1,32 @@
+// Minecraft 1.21.11 renames identifiers and reorganizes client packages.
+ext.adaptWinter = { File root ->
+    fileTree(root).matching { include '**/*.java' }.each { File source ->
+        def original=source.getText('UTF-8').replace('\r\n','\n')
+        def text=original.replace('ResourceLocation','Identifier')
+            .replace('entity.npc.Villager','entity.npc.villager.Villager')
+            .replace('entity/npc/Villager','entity/npc/villager/Villager')
+            .replace('entity.npc.AbstractVillager','entity.npc.villager.AbstractVillager')
+            .replace('entity.animal.Cow','entity.animal.cow.Cow')
+            .replace('entity.animal.MushroomCow','entity.animal.cow.MushroomCow')
+            .replace('net.minecraft.client.model.VillagerModel','net.minecraft.client.model.npc.VillagerModel')
+            .replace('net.minecraft.client.renderer.RenderType;', 'net.minecraft.client.renderer.rendertype.RenderTypes;')
+            .replace('RenderType.entityCutoutNoCull(', 'RenderTypes.entityCutoutNoCull(')
+            .replace('.dimension().location()', '.dimension().identifier()')
+            .replace('ctx.level.location()', 'ctx.level.identifier()')
+            .replace('.getLootTable().get().location()', '.getLootTable().get().identifier()')
+            .replace('.submitOutline(','.renderOutline(')
+            .replace('resize(Minecraft client, int width, int height)','resize(int width, int height)')
+            .replace('super.resize(client, width, height)','super.resize(width, height)')
+            .replace('parent.resize(minecraft,width,height)','parent.resize(width,height)')
+            .replace('l.dimensionType().ultraWarm()','l.environmentAttributes().getValue(net.minecraft.world.attribute.EnvironmentAttributes.WATER_EVAPORATES,v.blockPosition())')
+            .replace('level.dimensionType().bedWorks()','level.environmentAttributes().getValue(net.minecraft.world.attribute.EnvironmentAttributes.BED_RULE,v.blockPosition()).canSleep(level)')
+        if(text.contains('GameTags.type(')){
+            String world = source.name=='WorkData.java' ? 's.overworld()' : source.name=='VillageData.java' ? 'server.overworld()' : 'level'
+            text=text.replace('GameTags.type(', 'GameTags.type('+world+'.registryAccess(),')
+        }
+        if(source.name=='BelediyeScreen.java'){
+            text=text.replaceAll(/(?s)(class (?:WorkCard|RowButton|InventorySlot) extends Button \{.*?void )renderWidget\(/,'$1renderContents(')
+        }
+        if(text!=original) source.setText(text,'UTF-8')
+    }
+}

@@ -1,0 +1,45 @@
+// Registry-aware stack codecs and value views were introduced in Minecraft 1.21.9.
+ext.adaptSummer = { File root ->
+    fileTree(root).matching { include '**/*.java' }.each { File source ->
+        def original=source.getText('UTF-8').replace('\r\n','\n')
+        def text=original.replace('.serverLevel()', '.level()')
+        switch(source.name) {
+            case 'DeskEntity.java':
+                text=text.replace('loadAdditional(CompoundTag n,net.minecraft.core.HolderLookup.Provider lookup)',
+                        'loadAdditional(net.minecraft.world.level.storage.ValueInput n)')
+                    .replace('saveAdditional(CompoundTag n,net.minecraft.core.HolderLookup.Provider lookup)',
+                        'saveAdditional(net.minecraft.world.level.storage.ValueOutput n)')
+                    .replace('super.loadAdditional(n,lookup);', 'super.loadAdditional(n);')
+                    .replace('super.saveAdditional(n,lookup);', 'super.saveAdditional(n);')
+                break
+            case 'TreasuryData.java':
+                text=text.replace('ContainerHelper.saveAllItems(row,vault.stock,lookup)', 'StackData.saveVault(row,vault.stock,lookup)')
+                    .replace('ContainerHelper.loadAllItems(StackData.inventory(row),vault.stock,lookup)', 'StackData.loadVault(row,vault.stock,lookup)')
+                break
+            case 'VillageData.java':
+                text=text.replace('n.put("MarketStock",resident.stock.createTag(lookup));', 'tr.belediye.StackData.saveStock(n,resident.stock,lookup);')
+                    .replace('r.stock.fromTag(tr.belediye.StackData.list(tr.belediye.GameTags.list(n,"MarketStock",Tag.TAG_COMPOUND)),lookup);', 'tr.belediye.StackData.loadStock(n,r.stock,lookup);')
+                break
+            case 'VillageEconomy.java':
+                text=text.replace('CompoundTag run=(CompoundTag)(coin==Coin.MINT?', 'CompoundTag run=(CompoundTag)tr.belediye.StackData.save(coin==Coin.MINT?')
+                    .replace('new ItemStack(coin.item,(int)Math.min(limit,total))).save(lookup);', 'new ItemStack(coin.item,(int)Math.min(limit,total)),lookup);')
+                    .replace('writePurseSnapshot(Villager v,CompoundTag entityTag)', 'writePurseSnapshot(Villager v,net.minecraft.world.level.storage.ValueOutput entityTag)')
+                    .replace('entityTag.put("BelediyeCuzdan",', 'entityTag.store("BelediyeCuzdan",CompoundTag.CODEC,')
+                break
+            case 'VillagerMixin.java':
+                text=text.replace('belediye$saveReadOnlyPurse(CompoundTag tag,CallbackInfo callback)', 'belediye$saveReadOnlyPurse(net.minecraft.world.level.storage.ValueOutput tag,CallbackInfo callback)')
+                break
+            case 'WorkerEquipment.java':
+                text=text.replace('Component.Serializer.toJson(', 'tr.belediye.StackData.toJson(')
+                    .replace('Component.Serializer.fromJson(', 'tr.belediye.StackData.fromJson(')
+                break
+            case 'OrderQuantityScreen.java':
+                // 2D GUI transforms no longer carry depth. Submit the dropdown on its own layer.
+                text=text.replace('g.pose().pushPose();','g.nextStratum();')
+                    .replace('g.pose().translate(0,0,450);','')
+                    .replace('g.pose().popPose();','')
+                break
+        }
+        if(text!=original) source.setText(text,'UTF-8')
+    }
+}

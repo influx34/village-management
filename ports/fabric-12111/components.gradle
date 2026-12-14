@@ -1,0 +1,134 @@
+// Only transform the generated copy. An upstream signature change must surface
+// at compile time instead of mutating the 1.20.1 working tree.
+ext.adaptComponents = { File root ->
+    def provider='net.minecraft.core.HolderLookup.Provider lookup'
+    def comp='net.minecraft.core.component.DataComponents'
+    def wire='tr.belediye.Wire'
+    fileTree(root).matching { include '**/*.java' }.each { File source ->
+        def name=source.name
+        def text=source.getText('UTF-8').replace('\r\n','\n')
+        def original=text
+        text=text.replace('ItemStack.isSameItemSameTags(', 'ItemStack.isSameItemSameComponents(')
+            .replace('stack.hasCustomHoverName()', 'stack.has('+comp+'.CUSTOM_NAME)')
+            .replace('stack.hasTag()', '!stack.getComponentsPatch().isEmpty()')
+            .replace('!(!stack.getComponentsPatch().isEmpty())', 'stack.getComponentsPatch().isEmpty()')
+            .replace('!!stack.getComponentsPatch().isEmpty()', 'stack.getComponentsPatch().isEmpty()')
+            .replace('item.hasTag()', '!item.getComponentsPatch().isEmpty()')
+            .replace('!!item.getComponentsPatch().isEmpty()', 'item.getComponentsPatch().isEmpty()')
+            .replace('coin.item.getMaxStackSize()', 'coin.item.getDefaultInstance().getMaxStackSize()')
+            .replace('product.item.getMaxStackSize()', 'product.item.getDefaultInstance().getMaxStackSize()')
+            .replace('current.item().getMaxStackSize()', 'current.item().getDefaultInstance().getMaxStackSize()')
+            .replace('item.isEdible()', 'item.getDefaultInstance().has('+comp+'.FOOD)')
+            .replace('Enchantments.BLOCK_EFFICIENCY', 'Enchantments.EFFICIENCY')
+            .replace('Enchantments.FISHING_SPEED', 'Enchantments.LURE')
+            .replace('Enchantments.FISHING_LUCK', 'Enchantments.LUCK_OF_THE_SEA')
+            .replace('Enchantments.ALL_DAMAGE_PROTECTION', 'Enchantments.PROTECTION')
+            .replace('Items.SCUTE','Items.TURTLE_SCUTE')
+            .replace('.getLootData()', '.reloadableRegistries()')
+        if (name in ['TradeCatalog.java','VillageMarket.java']) {
+            text=text.replace('item.getMaxStackSize()', 'item.getDefaultInstance().getMaxStackSize()')
+                .replace('item.getMaxDamage()', 'item.getDefaultInstance().getMaxDamage()')
+                .replace(' || item instanceof net.minecraft.world.item.HorseArmorItem','')
+        }
+        if (name=='BelediyeScreen.java') text=text.replaceAll(/setTooltipDelay\((\d+)\)/, 'setTooltipDelay(java.time.Duration.ofMillis($1))')
+        if (name=='OreFindings.java') text=text.replace('t.getTier().getLevel()','t.getTier().getUses()')
+        if (name=='ManagementDesk.java' || name=='TreasuryChest.java') {
+            text=text.replace('isPathfindable(BlockState state, BlockGetter level, BlockPos pos,','isPathfindable(BlockState state,')
+                .replace('InteractionResult use(BlockState', 'InteractionResult useWithoutItem(BlockState')
+                .replaceAll(/InteractionHand hand,\s*(?=BlockHitResult hit)/,'')
+        }
+        if (name=='MunicipalAccessMixin.java') text=text.replace('state.use(level,player,packet.getHand(),','state.useWithoutItem(level,player,')
+        if (name=='ManagementDesk.java') text=text.replaceFirst(/desk\.attach\(world\);/, 'desk.attachPlaced(world,stack);')
+        if (name=='FarmSeeds.java') text=text.replace('s.use(level,actor,InteractionHand.MAIN_HAND,','s.useWithoutItem(level,actor,')
+        if (name=='DeskEntity.java') {
+            text=text.replace('public void attach(ServerLevel world)', '''void attachPlaced(ServerLevel world,net.minecraft.world.item.ItemStack stack) {
+        var data=StackData.read(stack);
+        if(data.hasUUID("DeskId")) id=data.getUUID("DeskId");
+        attach(world);
+    }
+    public void attach(ServerLevel world)''')
+                .replace('void load(CompoundTag n)', 'void loadAdditional(CompoundTag n,'+provider+')')
+                .replace('super.load(n);','super.loadAdditional(n,lookup);')
+                .replace('void saveAdditional(CompoundTag n)','void saveAdditional(CompoundTag n,'+provider+')')
+                .replace('super.saveAdditional(n);','super.saveAdditional(n,lookup);')
+        }
+        if (name=='VillagerMixin.java') {
+            text=text.replace('belediye$defineOutfit(CallbackInfo callback)','belediye$defineOutfit(SynchedEntityData.Builder builder, CallbackInfo callback)')
+                .replace('((Villager)(Object)this).getEntityData().define(', 'builder.define(')
+                .replace('getEntityData().define(', 'builder.define(')
+        }
+        if (name=='CoinItem.java') text=text
+            .replace('if(stack.getTag()==null || !stack.getTag().contains("Coins"))', 'var data=StackData.read(stack); if(!data.contains("Coins"))')
+            .replace('stack.getTag().getByteArray("Coins")','data.getByteArray("Coins")')
+            .replace('stack.getOrCreateTag().putByteArray("Coins",n.toByteArray());', 'StackData.update(stack, data -> data.putByteArray("Coins",n.toByteArray()));')
+        if (name=='ResidentWishes.java') text=text
+            .replace('record.hasTag() && ','').replace('record.getTag().getString(', 'tr.belediye.StackData.read(record).getString(')
+            .replace('disc.getOrCreateTag().putString("BelediyeOwner",r.id.toString());', 'tr.belediye.StackData.update(disc,discData -> discData.putString("BelediyeOwner",r.id.toString()));')
+        if (name=='MerchantSales.java') text=text.replace('Objects.hashCode(stack.getTag())','ItemStack.hashItemAndComponents(stack)')
+        if (name=='MerchantParcel.java') {
+            text=text.replaceAll(/(?s)case WRITTEN -> \{.*?case HORN ->/, '''case WRITTEN -> {
+                stack.set(DataComponents.CUSTOM_NAME,VillageText.key("goods.guide"));
+                var title=net.minecraft.server.network.Filterable.passThrough("Village Management");
+                var page=net.minecraft.server.network.Filterable.<Component>passThrough(VillageText.key("goods.guide_text"));
+                stack.set(DataComponents.WRITTEN_BOOK_CONTENT,new net.minecraft.world.item.component.WrittenBookContent(
+                        title,"Village Management",0,java.util.List.of(page),true));
+            }
+            case HORN ->''')
+                .replaceAll(/(?s)case ROCKET -> .*?case STEW ->/, '''case ROCKET -> stack.set(DataComponents.FIREWORKS,new net.minecraft.world.item.component.Fireworks(1,java.util.List.of()));
+            case STAR -> stack.set(DataComponents.FIREWORK_EXPLOSION,new net.minecraft.world.item.component.FireworkExplosion(
+                    net.minecraft.world.item.component.FireworkExplosion.Shape.SMALL_BALL,
+                    it.unimi.dsi.fastutil.ints.IntList.of(DyeColor.RED.getFireworkColor()),it.unimi.dsi.fastutil.ints.IntList.of(),false,false));
+            case STEW ->''')
+        }
+        if (name=='LibrarianCatalog.java') text=text
+            .replaceAll(/(?s)int base = switch \(enchant.getRarity\(\)\) \{.*?\};/,'int weight=enchant.getWeight(); int base=weight>=10?4:weight>=5?6:weight>=2?8:12;')
+            .replace('Map<Enchantment,Integer> enchants = EnchantmentHelper.getEnchantments(old.stack());','var enchants = EnchantmentHelper.getEnchantmentsForCrafting(old.stack());')
+            .replace('getKey(entry.getKey())','getKey(entry.getKey().value())')
+        // Mod-owned SavedData contains item stacks that require a registry context.
+        if (name in ['WorkData.java','VillageData.java','TreasuryData.java','FarmSeeds.java','TreeOrigins.java']) {
+            text=text.replaceAll(/(\b(?:save|load)\(CompoundTag \w+)\)/,'$1,'+provider+')')
+                .replace('.save(new CompoundTag())','.saveOptional(lookup)')
+                .replace('ItemStack.of(', 'tr.belediye.StackData.parse(lookup,')
+        }
+        if (name=='TreasuryData.java') text=text
+            .replace('ContainerHelper.saveAllItems(row,vault.stock)', 'ContainerHelper.saveAllItems(row,vault.stock,lookup)')
+            .replace('ContainerHelper.loadAllItems(row,vault.stock)','ContainerHelper.loadAllItems(StackData.inventory(row),vault.stock,lookup)')
+        if (name=='VillageData.java') text=text
+            .replace('resident.equipment.save()', 'resident.equipment.save(lookup)')
+            .replace('resident.reservedEquipment.save()', 'resident.reservedEquipment.save(lookup)')
+            .replace('WorkerEquipment.Kit.load(n.', 'WorkerEquipment.Kit.load(lookup,n.')
+            .replace('resident.stock.createTag()', 'resident.stock.createTag(lookup)')
+            .replace('r.stock.fromTag(n.getList("MarketStock",Tag.TAG_COMPOUND));','r.stock.fromTag(tr.belediye.StackData.list(n.getList("MarketStock",Tag.TAG_COMPOUND)),lookup);')
+        if (name=='VillageEconomy.java') text=text
+            .replace('public CompoundTag snapshot()', 'public CompoundTag snapshot('+provider+')')
+            .replace('new Purse(owner).snapshot()', 'new Purse(owner).snapshot(v.registryAccess())')
+            .replace('CompoundTag run=(coin==', 'CompoundTag run=(CompoundTag)(coin==')
+            .replace('.save(new CompoundTag())','.save(lookup)')
+        if (name=='WorkerEquipment.java') text=text
+            .replace('CompoundTag save()', 'CompoundTag save('+provider+')')
+            .replace('static Kit load(CompoundTag', 'static Kit load('+provider+',CompoundTag')
+            .replace('ItemStack.of(', 'tr.belediye.StackData.parse(lookup,')
+            .replace('if (old.hasTag()) replacement.setTag(old.getTag().copy());','replacement.applyComponents(old.getComponentsPatch());')
+            .replace('held.hurt(1,v.getRandom(),null);','held.hurtAndBreak(1,v.getRandom(),null,()->{});')
+            .replace('Component.Serializer.toJson(v.getCustomName())','Component.Serializer.toJson(v.getCustomName(),v.registryAccess())')
+            .replace('Component.Serializer.fromJson(r.originalName)','Component.Serializer.fromJson(r.originalName,v.registryAccess())')
+            .replace('Component.Serializer.toJson(warningLabel)','Component.Serializer.toJson(warningLabel,v.registryAccess())')
+            .replace('fingerprint(Resident r,','fingerprint('+provider+',Resident r,')
+            .replace('fingerprint(r,i,item,old)','fingerprint(player.registryAccess(),r,i,item,old)')
+            .replace('fingerprint(r,slot,incoming,old)','fingerprint(p.registryAccess(),r,slot,incoming,old)')
+            .replace('.save(new CompoundTag())','.saveOptional(lookup)')
+        // Fabric 1.20.5+ requires channel registration on both logical sides.
+        if (name=='Belediye.java') text=text.replace('void onInitialize() {','void onInitialize() {\n        Wire.register();')
+        if (name in ['Belediye.java','PersonalDepots.java','LaborService.java']) text=text
+            .replaceAll(/ServerPlayNetworking\.registerGlobalReceiver\(([^,]+),\s*\(server,\s*(\w+),\s*handler,\s*(\w+),\s*sender\) -> \{/,
+                'ServerPlayNetworking.registerGlobalReceiver('+wire+'.channel($1),(msg,context)->{\n            var server=context.player().getServer(); var $2=context.player(); var $3=msg.input();')
+            .replaceAll(/ServerPlayNetworking\.send\(p,\s*([^,]+),\s*([^\n]+?)\);/, 'ServerPlayNetworking.send(p,'+wire+'.take($1,$2));')
+        if (name in ['BelediyeClient.java','DepotChestControls.java']) text=text
+            .replace('client.execute(() -> {if (client.screen instanceof BelediyeScreen) client.setScreen(null);}));',
+                    '{client.execute(() -> {if (client.screen instanceof BelediyeScreen) client.setScreen(null);});});')
+            .replaceAll(/ClientPlayNetworking\.registerGlobalReceiver\(([^,]+),\s*\(client,\s*handler,\s*(\w+),\s*sender\) ->\s*\{/,
+                'ClientPlayNetworking.registerGlobalReceiver('+wire+'.channel($1),(msg,context)->{\n            var client=context.client(); var $2=msg.input();')
+            .replaceAll(/ClientPlayNetworking\.send\(([^,]+),\s*(\w+)\);/, 'ClientPlayNetworking.send('+wire+'.take($1,$2));')
+        if (text!=original) source.setText(text,'UTF-8')
+    }
+}

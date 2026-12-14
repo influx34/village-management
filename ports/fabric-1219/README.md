@@ -1,0 +1,30 @@
+# Village Management for Fabric 1.21.9 and 1.21.10
+
+Use Java 21, Gradle 8.14.3, Fabric Loom 1.11.8 and Fabric Loader 0.17.2.
+
+| Minecraft | Fabric API |
+| --- | --- |
+| 1.21.9 | 0.134.1+1.21.9 |
+| 1.21.10 | 0.134.1+1.21.10 |
+
+
+Run the command for your target from this directory, using a separate Gradle user home.
+
+```sh
+gradle --max-workers=1 -Pmc=1.21.9 build
+gradle --max-workers=1 -Pmc=1.21.10 build
+
+```
+
+The remapped JAR is in `build/<version>/libs/`. Keep the shared sources in `../../src/main`, `../economy` and `../fabric-legacy/src/stem/java` alongside this project. The build needs no previously compiled mod or local server installation.
+
+## Version-specific behavior
+
+- The client extracts a worker's role, task, tool, swing phase, handedness and skin before rendering. The extracted data contains no world or entity references.
+- The build verifies the target version's item definitions and models for coins, desks and legacy treasury blocks.
+- The mod assigns registry keys to blocks and items during construction. Crafting recipes use the simplified ingredient format.
+- Saved data uses codecs while keeping existing mod record names and UUIDs. Mixed NBT lists skip entries of unexpected types.
+- Recall and fishing tickets are transient. Recalling two villagers from one chunk keeps it active until both recalls finish.
+- The librarian reads enchantments and levels from the server's dynamic registry.
+
+This is an experimental build. Jade and Carry On integrations are omitted. Test upgrades on copies of existing worlds. Dedicated server tests do not exercise client rendering, screens or real multiplayer sessions.
