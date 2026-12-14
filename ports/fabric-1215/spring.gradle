@@ -1,0 +1,92 @@
+// Apply the 1.21.5 registry, saved-data and NBT API after the earlier port steps.
+ext.adaptSpring = { File root ->
+    fileTree(root).matching { include '**/*.java' }.each { File source ->
+        def original=source.getText('UTF-8').replace('\r\n','\n')
+        def text=original.replace('getInventory().items', 'getInventory().getNonEquipmentItems()')
+            .replace('inv.items.', 'inv.getNonEquipmentItems().')
+            .replace('inv.selected', 'inv.getSelectedSlot()')
+            .replace('getVillagerData().getProfession()', 'getVillagerData().profession().unwrapKey().orElseThrow()')
+            .replace('getVillagerData().setProfession(VillagerProfession.NITWIT)', 'getVillagerData().withProfession(villager.registryAccess(),VillagerProfession.NITWIT)')
+            .replace('VillagerProfession original =', 'var original =')
+            .replace('fromVanilla(VillagerProfession profession)', 'fromVanilla(net.minecraft.resources.ResourceKey<VillagerProfession> profession)')
+            .replaceAll(/\.getInt\(("[^"]+"|c\.key|r\.role\.id\(\)|id)\)/, '.getIntOr($1,0)')
+            .replaceAll(/\.getLong\(("[^"]+"|key|coin\.key|state\.item|VillageCatalog\.key\(w\.item\))\)/, '.getLongOr($1,0L)')
+            .replaceAll(/\.getBoolean\(("[^"]+")\)/, '.getBooleanOr($1,false)')
+            .replaceAll(/\.getString\(("[^"]+")\)/, '.getStringOr($1,"")')
+            .replaceAll(/\.getByteArray\(("[^"]+")\)/, '.getByteArray($1).orElseGet(()->new byte[0])')
+            .replaceAll(/\.getLongArray\(("[^"]+")\)/, '.getLongArray($1).orElseGet(()->new long[0])')
+            .replace('.getIntArray(key)', '.getIntArray(key).orElseGet(()->new int[0])')
+            .replaceAll(/\.getCompound\(("[^"]+"|buyer|hall)\)/, '.getCompoundOrEmpty($1)')
+            .replaceAll(/(\w+)\.getList\(([^,]+),\s*(Tag\.TAG_\w+)\)/, 'tr.belediye.GameTags.list($1,$2,$3)')
+            .replaceAll(/(\w+)\.contains\(("[^"]+"),\s*(Tag\.TAG_\w+)\)/, 'tr.belediye.GameTags.has($1,$2,$3)')
+            .replaceAll(/\.hasUUID\(("[^"]+")\)/, '.read($1,net.minecraft.core.UUIDUtil.CODEC).isPresent()')
+            .replaceAll(/\.getUUID\(("[^"]+")\)/, '.read($1,net.minecraft.core.UUIDUtil.CODEC).orElseThrow()')
+            .replaceAll(/\.putUUID\(("[^"]+"),/, '.store($1,net.minecraft.core.UUIDUtil.CODEC,')
+            .replace('.getAllKeys()', '.keySet()')
+            .replaceAll(/(book\.stack\(\)|order\.parcel|s\.stepStock|\b\w+)\.saveOptional\(lookup\)/,'tr.belediye.StackData.save($1,lookup)')
+            .replace('level.isNight()', 'level.isDarkOutside()')
+            .replace('level.isDay()', 'level.isBrightOutside()')
+            .replace('actor.moveTo(', 'actor.snapTo(')
+            .replace('import net.minecraft.world.item.PickaxeItem;','')
+            .replace('item.is(ItemTags.PICKAXES) || item.getItem() instanceof PickaxeItem','item.is(ItemTags.PICKAXES)')
+            .replace('!(item instanceof PickaxeItem) && !item.builtInRegistryHolder().is(ItemTags.PICKAXES)','!item.builtInRegistryHolder().is(ItemTags.PICKAXES)')
+            .replace('tool.getItem() instanceof net.minecraft.world.item.PickaxeItem','tool.is(net.minecraft.tags.ItemTags.PICKAXES)')
+            .replace('item instanceof net.minecraft.world.item.ArmorItem',
+                     'java.util.stream.Stream.of(net.minecraft.tags.ItemTags.FOOT_ARMOR,net.minecraft.tags.ItemTags.LEG_ARMOR,net.minecraft.tags.ItemTags.CHEST_ARMOR,net.minecraft.tags.ItemTags.HEAD_ARMOR).anyMatch(item.builtInRegistryHolder()::is)')
+            .replace('import net.minecraft.world.entity.Saddleable;', '')
+            .replace('animal instanceof Saddleable','animal.canUseSlot(net.minecraft.world.entity.EquipmentSlot.SADDLE)')
+        switch(source.name) {
+            case 'CoinItem.java':
+                text=text.replace('inventoryTick(ItemStack stack,Level level,Entity owner,int slot,boolean selected)',
+                    'inventoryTick(ItemStack stack,net.minecraft.server.level.ServerLevel level,Entity owner,net.minecraft.world.entity.EquipmentSlot slot)')
+                break
+            case 'Belediye.java':
+                text=text.replace('public void onInitialize() {','public void onInitialize() {\n        WorkerTickets.register();')
+                break
+            case 'FishingChunks.java':
+                text=text.replace('TicketType<UUID> WORK_TICKET=TicketType.create("belediye_fishing",UUID::compareTo,60)','TicketType WORK_TICKET=tr.belediye.WorkerTickets.FISHING')
+                    .replace('chunks.addRegionTicket(WORK_TICKET,here,RADIUS,worker.getUUID())','chunks.addTicketWithRadius(WORK_TICKET,here,RADIUS)')
+                break
+            case 'VillageService.java':
+                text=text.replace('TicketType<UUID> RECALL_TICKET = TicketType.create("belediye_recall", UUID::compareTo, 200)','TicketType RECALL_TICKET = tr.belediye.WorkerTickets.RECALL')
+                    .replace('addRegionTicket(RECALL_TICKET,chunk,2,r.id)', 'addTicketWithRadius(RECALL_TICKET,chunk,2)')
+                    .replace('if (source != null) source.getChunkSource().removeRegionTicket(RECALL_TICKET,call.chunk,2,entry.getKey());',
+                        'if (source != null && data.recalls.values().stream().noneMatch(other -> other!=call && other.dim.equals(call.dim) && other.chunk.equals(call.chunk))) source.getChunkSource().removeTicketWithRadius(RECALL_TICKET,call.chunk,2);')
+                break
+            case 'ManagementDesk.java':
+            case 'TreasuryChest.java':
+                def cleanup=source.name=='ManagementDesk.java'?'VillageService.removeHall(level,pos);':'Treasury.removed(level,pos);'
+                text=text.replaceAll(/(?s)@Override public void onRemove\(BlockState old,.*?super\.onRemove\(.*?\);\s*\}/,
+                    '''@Override protected void affectNeighborsAfterRemoval(BlockState old,ServerLevel level,BlockPos pos,boolean moved) {
+        if (!level.getBlockState(pos).is(this)) '''+cleanup+'''
+        super.affectNeighborsAfterRemoval(old,level,pos,moved);
+    }''')
+                break
+            case 'DepotChestMixin.java':
+                text=text.replace('@Inject(method="onRemove",', '@Inject(method="affectNeighborsAfterRemoval",')
+                    .replace('belediye$removeDepot(BlockState old,Level level,BlockPos pos,BlockState next,boolean moved,CallbackInfo callback)',
+                        'belediye$removeDepot(BlockState old,ServerLevel world,BlockPos pos,boolean moved,CallbackInfo callback)')
+                    .replace('old.getBlock()!=next.getBlock() && level instanceof ServerLevel world',
+                        '!world.getBlockState(pos).is(old.getBlock())')
+                break
+            case 'FarmlandDamageMixin.java':
+            case 'ChangedLogMixin.java':
+                text=text.replace('boolean moving,CallbackInfoReturnable<BlockState>', 'int flags,CallbackInfoReturnable<BlockState>')
+                break
+            case 'MunicipalAccessMixin.java':
+                text=text.replace('mayInteract(Lnet/minecraft/world/entity/player/Player;', 'mayInteract(Lnet/minecraft/world/entity/Entity;')
+                    .replace('ServerLevel level, Player player, BlockPos pos, ServerboundUseItemOnPacket packet', 'ServerLevel level, net.minecraft.world.entity.Entity actor, BlockPos pos, ServerboundUseItemOnPacket packet')
+                    .replace('if(level.mayInteract(player,pos)) return true;', 'if(level.mayInteract(actor,pos)) return true; if (!(actor instanceof Player player)) return false;')
+                break
+        }
+        if(source.name in ['VillageData.java','VillageTaxLedger.java','FarmSeeds.java','MineProducts.java','TreeOrigins.java','WorkData.java']){
+            text=text.replaceAll(/\b(id|hall|element|value|leaf)\.getAsString\(\)/,'$1.asString().orElse("")')
+        }
+        if(text.contains('extends SavedData')) {
+            text=text.replace('@Override public CompoundTag save(CompoundTag ', 'public CompoundTag save(CompoundTag ')
+                .replaceAll(/new net\.minecraft\.world\.level\.saveddata\.SavedData\.Factory<(\w+)>\(\w+::new,\w+::load,net\.minecraft\.util\.datafix\.DataFixTypes\.SAVED_DATA_COMMAND_STORAGE\),\s*("[^"]+"|KEY)/,
+                    'tr.belediye.GameTags.type($2,$1::new,$1::load,$1::save)')
+        }
+        if(text!=original) source.setText(text,'UTF-8')
+    }
+}
