@@ -1,6 +1,6 @@
 # Compatibility builds
 
-The root build targets Fabric 1.20.1. Each adapter compiles the shared code for a single Minecraft release. Use the repository's Gradle wrapper with Java 17 and run one build at a time.
+The root build targets Fabric 1.20.1. Each adapter compiles the shared code for a single Minecraft release. Use the repository's Gradle wrapper with Java 17 for the following targets and run one build at a time.
 
 | Minecraft | Fabric API | Forge | NeoForge |
 | --- | --- | --- | --- |
@@ -31,3 +31,9 @@ The tables under `economy` list merchant prices in whole coins, production route
 The [1.18 and 1.19 betas](https://github.com/influx34/village-management/releases/tag/v2.8.0-beta.1-mc1.18-1.19) use Java 17. All five 1.19 releases have Fabric and Forge builds. The three 1.18 releases in this group use Fabric. The Fabric builds require the corresponding Fabric API. Only install one loader's file.
 
 See the [earlier Fabric](fabric-pre120/README.md) and [Forge 1.19](forge-pre120/README.md) build instructions. Additional targets in the Gradle scripts are experimental until their release files are available. Never load a world from a newer Minecraft version into an older version.
+
+Fabric 1.17 and 1.17.1 use the same earlier Fabric adapter and Java 17. Use Fabric API 0.36.0+1.17 for 1.17 or 0.46.1+1.17 for 1.17.1. Vanilla hopper protection is active. These builds omit the Fabric Transfer API hook.
+
+## Fabric with Java 21
+
+For [1.20.5 and 1.20.6](fabric-components/README.md) and [1.21 and 1.21.1](fabric-121/README.md), use Gradle 8.7 and Java 21. Each module has its own instructions and Fabric API versions. The 1.21 builds read enchantments from the running world's registry. Test on a separate save before upgrading an existing world.

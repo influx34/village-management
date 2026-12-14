@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<verification-metadata xmlns="https://schema.gradle.org/dependency-verification">
+  <configuration>
+    <verify-metadata>false</verify-metadata>
+    <verify-signatures>false</verify-signatures>
+    <trusted-artifacts>
+      <!-- Only the direct Fabric artifacts have their expected SHA-256 pinned here.
+           Other libraries use the configured HTTPS repositories and Loom's game hashes. -->
+      <trust name="^(?!fabric-loom$|fabric-loader$|fabric-api$).+$" regex="true"/>
+      <!-- Loom rewrites the already-verified Fabric API for Mojang-named classes locally. -->
+      <trust group="^loom_mappings_1_21(_1)?_layered_hash_\d+_v2\.net\.fabricmc\.fabric-api$" name="^fabric-api$" regex="true"/>
+    </trusted-artifacts>
+  </configuration>
+  <components>
+    <component group="net.fabricmc" name="fabric-loom" version="1.6.12">
+      <artifact name="fabric-loom-1.6.12.jar"><sha256 value="d39c104234096008515195a9218a7a4ef1886b102574b93d92f080ded3b65004"/></artifact>
+    </component>
+    <component group="net.fabricmc.fabric-api" name="fabric-api" version="0.102.0+1.21">
+      <artifact name="fabric-api-0.102.0+1.21.jar"><sha256 value="7ec0e5a11e77957fe1ed0328487921a8211bb7eace14298cd74635bec61a3f26"/></artifact>
+      <artifact name="fabric-api-0.102.0+1.21-sources.jar"><sha256 value="045eb82b089c45799cb20b116448fc24da36d6274736442817573f1f35becd75"/></artifact>
+    </component>
+<component group="net.fabricmc.fabric-api" name="fabric-api" version="0.116.19+1.21.1">
+      <artifact name="fabric-api-0.116.19+1.21.1.jar"><sha256 value="45eaea339da225d036151f1781566fd57359679f565e4677e040e448617db86d"/></artifact>
+      <artifact name="fabric-api-0.116.19+1.21.1-sources.jar"><sha256 value="3cf879c77604cba8cebd2486a904a5fd3b09c7d59008a8c6a67886962f90b0f7"/></artifact>
+    </component>
+<component group="net.fabricmc" name="fabric-loader" version="0.16.14">
+      <artifact name="fabric-loader-0.16.14.jar"><sha256 value="9ed7b7f4197153ad97d71b4b9cd9148989e8f0c600934b035ce45f3ef003efc0"/></artifact>
+      <artifact name="fabric-loader-0.16.14-sources.jar"><sha256 value="91c5ce50144131fac588d9f4ed610320f4e2619e829584c4c8a3c7be989d34b5"/></artifact>
+    </component>
+  </components></verification-metadata>
