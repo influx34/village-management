@@ -1,0 +1,97 @@
+// Additional changes shared by the 26.2 and later adapters.
+ext.adaptExpanded = { File root, String target ->
+    fileTree(root).matching { include '**/*.java' }.each { File file ->
+        String original = file.getText('UTF-8').replace('\r\n','\n')
+        String t = original
+        t=t.replace('world.entity.animal.Bucketable','world.entity.Bucketable')
+           .replace('client.screen instanceof','client.gui.screen() instanceof')
+           .replace('client.setScreen(', 'client.gui.setScreen(')
+           .replace('minecraft.setScreen(', 'minecraft.gui.setScreen(')
+           .replace('net.minecraft.client.resources.language.I18n.exists(', 'net.minecraft.locale.Language.getInstance().has(')
+           .replace('I18n.exists(', 'net.minecraft.locale.Language.getInstance().has(')
+           .replace('Items.COPPER_BLOCK', 'Items.COPPER_BLOCK.weathering().unaffected()')
+           .replace('Items.GRAY_DYE', 'Items.DYE.gray()')
+           .replace('EntityType.FISHING_BOBBER','net.minecraft.world.entity.EntityTypes.FISHING_BOBBER')
+           .replace('BlockEntityType.CHEST','net.minecraft.world.level.block.entity.BlockEntityTypes.CHEST')
+           .replace('BlockEntityType.TRAPPED_CHEST','net.minecraft.world.level.block.entity.BlockEntityTypes.TRAPPED_CHEST')
+        // The vanilla data tags survive the removal of these Java constants.
+        ['SAPLINGS','COAL_ORES','REDSTONE_ORES','LAPIS_ORES','DIAMOND_ORES','EMERALD_ORES'].each { name ->
+            t=t.replace("BlockTags.${name}", 'net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.BLOCK,net.minecraft.resources.Identifier.withDefaultNamespace("'+name.toLowerCase(Locale.ROOT)+'"))')
+        }
+        if (target in ['26.3','26.4']) {
+            if(file.name in ['BedUseMixin.java','RestBeds.java','NightRest.java']) {
+                t=t.replace('BedBlock','AbstractBedBlock')
+            }
+            if(file.name=='VillagerFarmlandMixin.java') {
+                t=t.replace('"turnToDirt"','"turnToBaseBlock"')
+                   .replace('private static void belediye$protectSoilUnderVillager','private void belediye$protectSoilUnderVillager')
+            }
+            if (file.name=='ResidentSleepMixin.java') {
+                t=t.replace('callback.CallbackInfo;', 'callback.CallbackInfoReturnable;')
+                   .replace('CallbackInfo info)', 'CallbackInfoReturnable<Boolean> info)')
+                   .replace('info.cancel();', 'info.setReturnValue(false);')
+            }
+            if (file.name=='GrownTreeMixin.java') {
+                t=t.replace('import net.minecraft.world.level.levelgen.feature.configurations.TreeConfiguration;\n','')
+            }
+            t=t.replace('import org.lwjgl.glfw.GLFW;', 'import com.mojang.blaze3d.platform.InputConstants;')
+               .replace('GLFW.GLFW_KEY_PAGE_', 'InputConstants.KEY_PAGE')
+               .replace('GLFW.GLFW_KEY_', 'InputConstants.KEY_')
+               .replace('pose.mulPose(Axis.', 'pose.rotate(Axis.')
+               .replace('packet.getHitResult()', 'packet.hitResult()')
+               .replace('PushReaction.BLOCK','PushReaction.IMMOVEABLE')
+               .replace('BlockPos.withinManhattan(v.blockPosition(),8,3,8)', 'BlockPos.withinBoxByManhattanDistance(v.blockPosition(),8,3,8)')
+               .replace(' || item.getItem() instanceof AxeItem','')
+               .replace(' || item.getItem() instanceof ShovelItem','')
+               .replace(' || item.getItem() instanceof HoeItem','')
+               .replace(' || tool.getItem() instanceof net.minecraft.world.item.ShovelItem','')
+               .replace('!v.swinging','!v.isSwinging()')
+            if (file.name in ['ManagementDesk.java','TreasuryChest.java']) {
+                t=t.readLines().findAll { !it.contains('com.mojang.serialization.MapCodec<') }.join('\n')+'\n'
+            }
+            if(file.name=='VillagerMixin.java') {
+                // LivingEntity.baseTick now advances the swing on every mob.
+                int start=t.indexOf('    @Inject(method="tick",at=@At("TAIL"))\n    private void belediye$animateSwing(')
+                int stop=t.indexOf('    @Inject(method="addAdditionalSaveData"',start)
+                if(start<0 || stop<start) throw new GradleException('Missing old villager swing hook')
+                t=(t.substring(0,start)+t.substring(stop)).replace('    @Unique private boolean belediye$advancingWorkSwing;\n','')
+            }
+            t=t.replaceAll(/v\.swing\((?:net\.minecraft\.world\.)?InteractionHand.MAIN_HAND(,true)?\);/) { match, broadcast ->
+                'v.swing(net.minecraft.world.InteractionHand.MAIN_HAND,net.minecraft.world.item.component.SwingAnimation.DEFAULT,'+(broadcast?'true':'false')+');'
+            }
+            t=t.replace('feature.ConfiguredFeature<?,?>','feature.Feature')
+               .replace('Registries.CONFIGURED_FEATURE','Registries.FEATURE')
+               .replace('feature/configurations/TreeConfiguration;', 'feature/TreeFeature;')
+               .replace('feature.configurations.TreeConfiguration','feature.TreeFeature')
+               .replace('feature.feature()!=Feature.TREE || !(feature.config() instanceof TreeConfiguration tree)','!(feature instanceof TreeFeature tree)')
+               .replace('feature!=null && feature.config() instanceof TreeConfiguration tree','feature instanceof TreeFeature tree')
+               .replace('TreeConfiguration ', 'TreeFeature ')
+               .replace('tree.trunkProvider instanceof','tree.trunkProvider().value() instanceof')
+               .replace('tree.foliageProvider instanceof','tree.foliageProvider().value() instanceof')
+            ['minimumSize','trunkPlacer','foliagePlacer'].each { name -> t=t.replace("tree.${name}.","tree.${name}().") }
+        }
+        if(target=='26.4') {
+            t=t.replace('net.minecraft.util.Mth.clamp(', 'Math.clamp(')
+               .replace('Mth.clamp(', 'Math.clamp(')
+               .replace('DyeColor.RED.getFireworkColor()','net.minecraft.world.item.component.FireworkExplosion.defaultFireworkTint(DyeColor.RED)')
+            if(file.name=='JobRobe.java') {
+                t=t.replace('SimpleTexture','TextureProvider2d')
+                   .replace('super(ORIGINAL);','super();')
+                   .replace('textures.registerAndLoad(robe.dyed,robe)', 'textures.registerProvider(robe.dyed,robe)')
+                   .replace('loadContents(ResourceManager resources)', 'prepareState(ResourceManager resources,Identifier location)')
+                   .replace('super.loadContents(resources)', 'super.prepareState(resources,ORIGINAL)')
+            }
+            if(file.name in ['BelediyeScreen.java','OrderQuantityScreen.java']) {
+                t=t.replace('parent.extractRenderState(g,-1000,-1000,delta);','g.extractWithoutMouse(() -> parent.extractRenderState(g));')
+                   .replace('super.extractRenderState(g, mouseX, mouseY, delta);','super.extractRenderState(g);')
+                   .replace('super.extractRenderState(g,mx,my,delta);','super.extractRenderState(g);')
+                   .replace('extractBackground(g, mouseX, mouseY, delta);','extractBackground(g);')
+                   .replace('isHoveredOrFocused()', '(isHovered() || isFocused())')
+                t=t.replaceAll(/\(GuiGraphicsExtractor g, *int (mx|mouseX), *int (my|mouseY), *float delta\) *\{/) { whole,x,y ->
+                    "(GuiGraphicsExtractor g) { int ${x}=g.mouseX(), ${y}=g.mouseY();"
+                }
+            }
+        }
+        if (t!=original) file.setText(t,'UTF-8')
+    }
+}

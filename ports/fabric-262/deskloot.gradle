@@ -1,0 +1,27 @@
+// From 26.3 loot entries use a single modifier and pools use a single condition.
+// The previous arrays deserialize without an error but silently drop the desk ID.
+ext.adaptDeskLoot = { File resources, String version ->
+    if (version == '26.2') return
+    if (!(version in ['26.3','26.4'])) throw new GradleException("Unsupported desk loot version: $version")
+    File file = new File(resources, 'data/belediye/loot_table/blocks/yonetim_masasi.json')
+    def loot = new groovy.json.JsonSlurper().parse(file)
+    def pool = loot.pools[0]
+    def entry = pool.entries[0]
+    if (entry.functions != null || pool.conditions != null) {
+        if (entry.functions?.size() != 1 || pool.conditions?.size() != 1) {
+            throw new GradleException('Check the desk loot modifiers before migrating')
+        }
+        def modifier = entry.remove('functions')[0]
+        def condition = pool.remove('conditions')[0]
+        modifier.type = modifier.remove('function')
+        condition.type = condition.remove('condition')
+        entry.modifier = modifier
+        pool.condition = condition
+    }
+    if (entry.name != 'belediye:yonetim_masasi' || pool.condition?.type != 'minecraft:survives_explosion'
+         || entry.modifier?.type != 'minecraft:copy_custom_data' || entry.modifier.source != 'block_entity'
+         || entry.modifier.ops != [[source:'DeskId', target:'DeskId', op:'replace']]) {
+        throw new GradleException("Invalid management desk identity transfer for $version")
+    }
+    file.setText(groovy.json.JsonOutput.toJson(loot),'UTF-8')
+}

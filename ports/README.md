@@ -68,4 +68,8 @@ For 1.21.9 through 1.21.11, see [Forge](forge-1219/README.md), [NeoForge 1.21.9 
 
 Use Java 25 and the loader that matches your JAR. See the build instructions for [Fabric](fabric-261/README.md), [Forge](forge-261/README.md) and [NeoForge](neo-261/README.md). These versions use the game clock for shift changes and the local environment to determine where villagers can sleep and where farmers can place water.
 
+## Minecraft 26.2, 26.3 and 26.4
+
+Use Java 25. See the build instructions for [Fabric](fabric-262/README.md), [Forge](forge-262/README.md) and [NeoForge](neo-262/README.md). The 26.3 and 26.4 ports use the new loot modifier format to preserve the Town Hall Desk's identity when it is mined. The desk name and internal mod ID remain compatible with the other versions.
+
 These builds include the village professions, municipal desk, currency and trading systems. They omit the optional Jade and Carry On integrations. The dedicated server checks leave client rendering, real multiplayer sessions and third-party mod compatibility to be tested separately.
