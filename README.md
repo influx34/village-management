@@ -10,6 +10,7 @@
   <a href="https://github.com/influx34/village-management/releases/tag/v2.7.0"><strong>Download 2.7.0</strong></a>
   &nbsp; · &nbsp; <a href="https://www.curseforge.com/minecraft/mc-mods/village-management">CurseForge</a>
   &nbsp; · &nbsp; <a href="#build-from-source">Build from source</a>
+  &nbsp; · &nbsp; <a href="https://buymeacoffee.com/influx34">☕ Buy me a coffee</a>
 </p>
 
 Give villagers paid jobs, watch them work and trade with them in a village economy where prices respond to supply and demand.
