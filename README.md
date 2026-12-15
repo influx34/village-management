@@ -4,10 +4,10 @@
 
 <h1 align="center">Village Management</h1>
 <p align="center">
-  Minecraft Java 1.20.1 &nbsp; · &nbsp; Fabric &nbsp; · &nbsp; English &amp; Turkish
+  Minecraft Java Edition 1.17–26.4 &nbsp; · &nbsp; Fabric, Forge &amp; NeoForge
 </p>
 <p align="center">
-  <a href="https://github.com/influx34/village-management/releases/tag/v2.8.0"><strong>Download 2.8.0</strong></a>
+  <a href="https://github.com/influx34/village-management/releases"><strong>Downloads by version</strong></a>
   &nbsp; · &nbsp; <a href="https://www.curseforge.com/minecraft/mc-mods/village-management">CurseForge</a>
   &nbsp; · &nbsp; <a href="#build-from-source">Build from source</a>
   &nbsp; · &nbsp; <a href="https://buymeacoffee.com/influx34">☕ Buy me a coffee</a>
@@ -21,6 +21,10 @@ Give villagers paid jobs, watch them work and trade with them in a village econo
 > **Back up your world before installing.** Village Management replaces vanilla professions and trades when adult villagers load, even before you place a desk. Try the mod in a new world first.
 
 ## Play
+
+Choose a [download](https://github.com/influx34/village-management/releases) for your exact game version and loader. Loader availability varies by version. Install the same file on every client and on the server. Fabric builds also require Fabric API. Each player can use their own Minecraft language, with English as the fallback.
+
+### Fabric 1.20.1
 
 1. Use Minecraft Java Edition 1.20.1 with Java 17 and [Fabric Loader](https://fabricmc.net/use/installer/) 0.15.3 or later.
 2. Put [Fabric API for 1.20.1](https://modrinth.com/mod/fabric-api/versions?g=1.20.1) and [the mod JAR](https://github.com/influx34/village-management/releases/download/v2.8.0/belediye-fabric-1.20.1-2.8.0.jar) in your instance's `mods` folder. For multiplayer, install both on the server and on every client.
@@ -53,9 +57,11 @@ The optional mod builds tested on 26.1 and 26.1.1 require newer loader APIs. Use
 * On dedicated servers, leave out Jade 16.0.0 on Fabric 1.21.2 and Jade 16.0.1 on NeoForge 1.21.2. Both tried to load client classes during startup. The same issue affected Carry On on Forge 1.21.3.
 * On Forge 51.0.33 for 1.21, the configuration watcher can keep Java running after the world has saved. Our clean shutdown tests used Forge's generated `forge-server.toml` in `defaultconfigs` before creating the world.
 
-### Compatibility betas
+### Minecraft 1.20 to 1.20.6
 
-The [1.20 compatibility builds](https://github.com/influx34/village-management/releases/tag/v2.8.0-beta.1) target specific Minecraft versions. Choose one file for your exact version and loader. The Forge 1.20.1 file also works with the original NeoForge 47.1.106 loader. Fabric builds require Fabric API.
+[Download the matching 1.20.x file](https://github.com/influx34/village-management/releases/tag/v2.8.0-mc1.20.x). For Fabric 1.20.1, use the separate download above.
+
+Use Java 17 through 1.20.4 and Java 21 for 1.20.5 and 1.20.6. The Forge 1.20.1 file also works with the original NeoForge 47.1.106 loader. Fabric builds require Fabric API.
 
 These builds passed dedicated server checks for new worlds, save and reload, registration, coin storage, merchant pricing and sales. Client rendering, multiplayer sessions and other mod combinations still need broader testing. Try a copy of your world first. See the [build matrix and optional integrations](ports/README.md).
 
@@ -116,7 +122,7 @@ Each player sees menus and work reports in their own Minecraft language, with En
 
 ## Build from source
 
-Use **JDK 17**. The Gradle 8.1 wrapper downloads the build tools on first use.
+The root project builds Fabric 1.20.1. For other targets, see the loader and version folders under [ports](ports). For the root project, use **JDK 17**. The Gradle 8.1 wrapper downloads the build tools on first use.
 
 ```sh
 git clone https://github.com/influx34/village-management.git

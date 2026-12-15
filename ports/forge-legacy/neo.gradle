@@ -18,7 +18,7 @@ def neoVersions = ['1.20.2':'20.2.93','1.20.3':'20.3.8-beta','1.20.4':'20.4.253'
 if (!neoVersions[target]) throw new GradleException("Unknown NeoForge target: $target")
 ext.loaderVersion = neoVersions[target]
 ext.loaderMajor = 20
-version = new groovy.json.JsonSlurper().parse(file('../../src/main/resources/fabric.mod.json')).version + '-beta.1'
+version = new groovy.json.JsonSlurper().parse(file('../../src/main/resources/fabric.mod.json')).version
 base.archivesName = "belediye-neoforge-$target"
 layout.buildDirectory.set(file("build/neo-$target"))
 apply from: '../economy/quotes.gradle'
@@ -155,3 +155,6 @@ ext.neoSources = { File output, String game ->
     }
 }
 apply from: 'shared.gradle'
+
+ext.bridgeTarget=target
+apply from: '../optional/integrations.gradle'

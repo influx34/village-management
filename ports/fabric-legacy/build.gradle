@@ -8,7 +8,7 @@ if (!apis.containsKey(target)) throw new GradleException("Unsupported Minecraft 
 def common = file('../../src/main')
 def metadata = new groovy.json.JsonSlurper().parse(new File(common, 'resources/fabric.mod.json'))
 group = 'tr.belediye'
-version = metadata.version + '-beta.1'
+version = metadata.version
 base.archivesName = "belediye-fabric-$target"
 layout.buildDirectory.set(file("build/$target"))
 apply from: '../economy/quotes.gradle'
