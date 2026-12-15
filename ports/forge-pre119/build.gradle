@@ -10,7 +10,7 @@ def forgeVersion = forgeVersions[target]
 def major = forgeVersion.tokenize('.')[0] as int
 def parentSources = file('../../src/main')
 def metadata = new groovy.json.JsonSlurper().parse(new File(parentSources, 'resources/fabric.mod.json'))
-version = metadata.version + '-beta.1'
+version = metadata.version
 base.archivesName = "belediye-forge-$target"
 layout.buildDirectory.set(file("build/$target"))
 apply from: '../economy/quotes.gradle'
@@ -53,3 +53,6 @@ jar {
 ext.loaderVersion=forgeVersion
 ext.loaderMajor=major
 apply from: 'shared.gradle'
+
+ext.bridgeTarget=target
+apply from: '../optional/integrations.gradle'

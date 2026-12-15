@@ -24,6 +24,10 @@ Give villagers paid jobs, watch them work and trade with them in a village econo
 
 Choose a [download](https://github.com/influx34/village-management/releases) for your exact game version and loader. Loader availability varies by version. Install the same file on every client and on the server. Fabric builds also require Fabric API. Each player can use their own Minecraft language, with English as the fallback.
 
+### Minecraft 1.17 to 1.19.4
+
+[Download a Fabric or Forge build](https://github.com/influx34/village-management/releases/tag/v2.8.0-mc1.17-1.19.4). Fabric covers 1.17 through 1.19.4. Forge starts at 1.17.1. On Forge 1.19, use Jade 7.3.0 if you want tooltips. Jade 8.9.2 requires a newer Forge loader.
+
 ### Fabric 1.20.1
 
 1. Use Minecraft Java Edition 1.20.1 with Java 17 and [Fabric Loader](https://fabricmc.net/use/installer/) 0.15.3 or later.
