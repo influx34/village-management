@@ -1,5 +1,7 @@
 # Village Management for Fabric 1.20.5 and 1.20.6
 
+[Download Village Management on CurseForge](https://www.curseforge.com/minecraft/mc-mods/village-management). Choose the file for your Minecraft version and loader.
+
 These builds use Java 21, Gradle 8.7, Loom 1.6.12 and Fabric Loader 0.15.11.
 
 | Minecraft | Fabric API used for testing |
@@ -31,4 +33,4 @@ The game must still be tested with copies of existing worlds before upgrading a 
 
 [Optional hooks](../README.md#optional-integrations) require separately installed mods. Check compatibility with your exact game and loader versions.
 
-**[2.8.0 release checks](https://github.com/influx34/village-management/releases/tag/v2.8.0-mc1.20.x)** — Dedicated-server tests covered fresh worlds, saves, restarts, villager data and trading. Client visuals were outside the test scope.
+**2.8.0 release checks** — Dedicated-server tests covered fresh worlds, saves, restarts, villager data and trading. Client visuals were outside the test scope.

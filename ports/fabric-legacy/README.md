@@ -1,5 +1,7 @@
 # Village Management for Fabric 1.20 through 1.20.4
 
+[Download Village Management on CurseForge](https://www.curseforge.com/minecraft/mc-mods/village-management). Choose the file for your Minecraft version and loader.
+
 These builds use the shared 1.20.1 source tree. Build 1.20.1 from the main project. Build the other four targets from this directory with JDK 17 and Gradle 8.1.
 
 ```sh
@@ -22,4 +24,4 @@ The build uses compile-only dependencies for the hooks listed above. Install the
 
 ## Release checks
 
-**[2.8.0 release checks](https://github.com/influx34/village-management/releases/tag/v2.8.0-mc1.20.x)** — Dedicated-server tests covered fresh worlds, saves, restarts, villager data and trading. Client visuals were outside the test scope.
+**2.8.0 release checks** — Dedicated-server tests covered fresh worlds, saves, restarts, villager data and trading. Client visuals were outside the test scope.

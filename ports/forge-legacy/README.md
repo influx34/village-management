@@ -1,5 +1,7 @@
 # Village Management · Forge and NeoForge 1.20–1.20.4
 
+[Download Village Management on CurseForge](https://www.curseforge.com/minecraft/mc-mods/village-management). Choose the file for your Minecraft version and loader.
+
 Use Java 17 and the repository's Gradle 8.1 wrapper. Run the commands from the repository root. On Windows, replace `./gradlew` with `.\gradlew.bat`. Build one Minecraft version at a time.
 
 | Minecraft | Forge | NeoForge |
@@ -51,4 +53,4 @@ Dedicated-server tests exercise the desk, coin data, villager registration and i
 
 [Optional hooks](../README.md#optional-integrations) require separately installed mods. Check compatibility with your exact game and loader versions.
 
-**[2.8.0 release checks](https://github.com/influx34/village-management/releases/tag/v2.8.0-mc1.20.x)** — Dedicated-server tests covered fresh worlds, saves, restarts, villager data and trading. Client visuals were outside the test scope.
+**2.8.0 release checks** — Dedicated-server tests covered fresh worlds, saves, restarts, villager data and trading. Client visuals were outside the test scope.

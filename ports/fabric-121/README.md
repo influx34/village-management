@@ -1,5 +1,7 @@
 # Village Management for Fabric 1.21 and 1.21.1
 
+[Download Village Management on CurseForge](https://www.curseforge.com/minecraft/mc-mods/village-management). Choose the file for your Minecraft version and loader.
+
 Village Management 2.8.0 uses the packed color argument for villager clothing on both versions. The remapped client method signatures and profession layer invocation were checked against the game classes. Full in-game visual testing is still pending.
 
 Use Java 21, Gradle 8.7, Fabric Loom 1.6.12 and Fabric Loader 0.16.14.
@@ -32,4 +34,4 @@ The build includes hooks for Jade and Carry On.
 
 [Optional hooks](../README.md#optional-integrations) require separately installed mods. Check compatibility with your exact game and loader versions.
 
-**[2.8.0 release checks](https://github.com/influx34/village-management/releases/tag/v2.8.0-mc1.21.x)** — Automated server tests covered trades, prices, villager identities, coins and world reloads. Visual gameplay and live multiplayer were outside the test scope.
+**2.8.0 release checks** — Automated server tests covered trades, prices, villager identities, coins and world reloads. Visual gameplay and live multiplayer were outside the test scope.

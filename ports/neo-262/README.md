@@ -1,5 +1,7 @@
 # Village Management for NeoForge 26.2, 26.3 and 26.4
 
+[Download Village Management on CurseForge](https://www.curseforge.com/minecraft/mc-mods/village-management). Choose the file for your Minecraft version and loader.
+
 These builds require Java 25 and Gradle 9.4.0. Match the Minecraft and NeoForge versions on both sides.
 
 | Minecraft | NeoForge |
@@ -35,4 +37,4 @@ Try upgrades on copies of existing saves. Dedicated server tests and bytecode ch
 
 [Optional hooks](../README.md#optional-integrations) require separately installed mods. Check compatibility with your exact game and loader versions.
 
-**[2.8.0 release checks](https://github.com/influx34/village-management/releases/tag/v2.8.0-forge-neoforge-26.1-26.4)** — Server tests covered village records, coins, desk placement, saving and reloading. Client checks covered code compatibility only.
+**2.8.0 release checks** — Server tests covered village records, coins, desk placement, saving and reloading. Client checks covered code compatibility only.

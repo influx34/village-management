@@ -1,5 +1,7 @@
 # Village Management for Minecraft 1.21 and 1.21.1 on Forge
 
+[Download Village Management on CurseForge](https://www.curseforge.com/minecraft/mc-mods/village-management). Choose the file for your Minecraft version and loader.
+
 Use Java 21 and install the same mod build on the client and server.
 
 | Minecraft | Forge used for the build | Gradle property |
@@ -43,4 +45,4 @@ and compile-only access files stay out of the release JAR.
 
 **Compatibility note.** On Forge 51.0.33 for Minecraft 1.21, the configuration watcher can delay shutdown after saving. The release tests used Forge’s generated `forge-server.toml` in `defaultconfigs` before world creation.
 
-**[2.8.0 release checks](https://github.com/influx34/village-management/releases/tag/v2.8.0-mc1.21.x)** — Automated server tests covered trades, prices, villager identities, coins and world reloads. Visual gameplay and live multiplayer were outside the test scope.
+**2.8.0 release checks** — Automated server tests covered trades, prices, villager identities, coins and world reloads. Visual gameplay and live multiplayer were outside the test scope.

@@ -1,5 +1,7 @@
 # Village Management for Fabric 1.21.2 and 1.21.3
 
+[Download Village Management on CurseForge](https://www.curseforge.com/minecraft/mc-mods/village-management). Choose the file for your Minecraft version and loader.
+
 Use Java 21, Gradle 8.10.2, Fabric Loom 1.8.13 and Fabric Loader 0.16.14.
 
 | Minecraft | Fabric API |
@@ -36,4 +38,4 @@ Test upgrades on copies of existing worlds.
 
 **Compatibility note.** On dedicated servers running Fabric 1.21.2, leave out Jade 16.0.0. It loads client classes during startup.
 
-**[2.8.0 release checks](https://github.com/influx34/village-management/releases/tag/v2.8.0-mc1.21.x)** — Automated server tests covered trades, prices, villager identities, coins and world reloads. Visual gameplay and live multiplayer were outside the test scope.
+**2.8.0 release checks** — Automated server tests covered trades, prices, villager identities, coins and world reloads. Visual gameplay and live multiplayer were outside the test scope.

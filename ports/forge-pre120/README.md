@@ -1,5 +1,7 @@
 # Village Management for Forge 1.19.x
 
+[Download Village Management on CurseForge](https://www.curseforge.com/minecraft/mc-mods/village-management). Choose the file for your Minecraft version and loader.
+
 Run Gradle 8.1 on a Java 17 JDK from the repository root. The first build downloads Minecraft, the official Mojang mappings and the selected Forge development files.
 
 ```sh
@@ -31,4 +33,4 @@ Each build checks its Minecraft version, mod version, mixin classes, recipes and
 
 **Compatibility note.** For Forge 1.19 (41.1.0), use Jade 7.3.0. Jade 8.9.2 requires a newer Forge loader.
 
-**[2.8.0 release checks](https://github.com/influx34/village-management/releases/tag/v2.8.0-mc1.17-1.19.4)** — Dedicated-server tests covered fresh worlds, saves, restarts, villager data and trading. Automated client checks did not cover visual gameplay or manual Carry On interactions.
+**2.8.0 release checks** — Dedicated-server tests covered fresh worlds, saves, restarts, villager data and trading. Automated client checks did not cover visual gameplay or manual Carry On interactions.

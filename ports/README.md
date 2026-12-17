@@ -28,7 +28,7 @@ For adapters that use [integrations.gradle](optional/integrations.gradle), check
 
 ### Minecraft 1.20 to 1.20.6
 
-Use Java 17 through 1.20.4 and Java 21 for 1.20.5 and 1.20.6. Get the [1.20.x release](https://github.com/influx34/village-management/releases/tag/v2.8.0-mc1.20.x) or the [separate Fabric 1.20.1 release](https://github.com/influx34/village-management/releases/tag/v2.8.0). NeoForge 47.1.106 uses the Forge 1.20.1 JAR.
+Use Java 17 through 1.20.4 and Java 21 for 1.20.5 and 1.20.6. [Download the 1.20.x file for your loader on CurseForge](https://www.curseforge.com/minecraft/mc-mods/village-management). NeoForge 47.1.106 uses the Forge 1.20.1 JAR.
 
 | Minecraft | Fabric | Forge | NeoForge |
 | --- | --- | --- | --- |
@@ -48,7 +48,7 @@ The tables under `economy` list merchant prices in whole coins, production route
 
 ## Older versions
 
-[Village Management 2.8.0 for Minecraft 1.17–1.19.4](https://github.com/influx34/village-management/releases/tag/v2.8.0-mc1.17-1.19.4) uses Java 17. [Fabric](fabric-pre120/README.md) covers every release in this range and requires the matching Fabric API. Forge covers [1.17.1 through 1.18.2](forge-pre119/README.md) and [1.19 through 1.19.4](forge-pre120/README.md). Install only the JAR for your exact version and loader. Never open a newer world in an older Minecraft version.
+[Village Management 2.8.0 for Minecraft 1.17–1.19.4](https://www.curseforge.com/minecraft/mc-mods/village-management) uses Java 17. [Fabric](fabric-pre120/README.md) covers every release in this range and requires the matching Fabric API. Forge covers [1.17.1 through 1.18.2](forge-pre119/README.md) and [1.19 through 1.19.4](forge-pre120/README.md). Install only the JAR for your exact version and loader. Never open a newer world in an older Minecraft version.
 
 | Minecraft | Fabric | Forge | NeoForge |
 | --- | --- | --- | --- |
@@ -68,7 +68,7 @@ Fabric 1.17 and 1.17.1 use the same earlier Fabric adapter and Java 17. Use Fabr
 
 For [1.20.5 and 1.20.6](fabric-components/README.md) and [1.21 and 1.21.1](fabric-121/README.md), use Gradle 8.7 and Java 21. Each module has its own instructions and Fabric API versions. The 1.21 builds read enchantments from the running world's registry. Test on a separate save before upgrading an existing world.
 
-For the updated villager clothing renderer on Fabric 1.21 and 1.21.1, use the [2.8.0 release](https://github.com/influx34/village-management/releases/tag/v2.8.0-mc1.21.x).
+For the updated villager clothing renderer on Fabric 1.21 and 1.21.1, use the [2.8.0 release](https://www.curseforge.com/minecraft/mc-mods/village-management).
 
 For [1.21.2 and 1.21.3](fabric-1212/README.md), use Gradle 8.10.2 and Java 21. This adapter uses the new villager render state and ingredient format.
 
@@ -82,7 +82,7 @@ The [1.21.9 and 1.21.10 adapter](fabric-1219/README.md) uses Gradle 8.14.3. The 
 
 ## Minecraft 1.21 to 1.21.11
 
-Use Java 21 and the [matching 2.8.0 JAR](https://github.com/influx34/village-management/releases/tag/v2.8.0-mc1.21.x) on the server and every client. Fabric requires the corresponding Fabric API and the [minimum Fabric Loader version for your game](../README.md#minecraft-121-to-12111).
+Use Java 21 and the [matching 2.8.0 JAR](https://www.curseforge.com/minecraft/mc-mods/village-management) on the server and every client. Fabric requires the corresponding Fabric API and the [minimum Fabric Loader version for your game](../README.md#minecraft-121-to-12111).
 
 | Minecraft | Fabric | Forge | NeoForge |
 | --- | --- | --- | --- |
@@ -109,7 +109,7 @@ For 1.21.9 through 1.21.11, see [Forge](forge-1219/README.md), [NeoForge 1.21.9 
 
 ## Minecraft 26.1 through 26.4
 
-Use Java 25. Install the same JAR on the server and all clients. Choose the exact game version from the [Fabric release](https://github.com/influx34/village-management/releases/tag/v2.8.0-fabric-26.1-26.4) or the [Forge and NeoForge release](https://github.com/influx34/village-management/releases/tag/v2.8.0-forge-neoforge-26.1-26.4). Fabric requires Fabric Loader 0.20.1 or later and the matching Fabric API.
+Use Java 25. Install the same JAR on the server and all clients. [Choose your game version and loader on CurseForge](https://www.curseforge.com/minecraft/mc-mods/village-management). Fabric requires Fabric Loader 0.20.1 or later and the matching Fabric API.
 
 | Minecraft | Fabric | Forge | NeoForge |
 | --- | --- | --- | --- |

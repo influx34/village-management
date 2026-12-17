@@ -7,8 +7,7 @@
   Minecraft Java Edition 1.17–26.4 &nbsp; · &nbsp; Fabric, Forge &amp; NeoForge
 </p>
 <p align="center">
-  <a href="https://github.com/influx34/village-management/releases"><strong>Downloads by version</strong></a>
-  &nbsp; · &nbsp; <a href="https://www.curseforge.com/minecraft/mc-mods/village-management">CurseForge</a>
+  <a href="https://www.curseforge.com/minecraft/mc-mods/village-management"><strong>Download on CurseForge</strong></a>
   &nbsp; · &nbsp; <a href="#build-from-source">Build from source</a>
   &nbsp; · &nbsp; <a href="https://buymeacoffee.com/influx34">☕ Buy me a coffee</a>
 </p>
@@ -22,23 +21,23 @@ Give villagers paid jobs, watch them work and trade with them in a village econo
 
 ## Play
 
-Choose a [download](https://github.com/influx34/village-management/releases) for your exact game version and loader. See the [build matrix](ports/README.md#optional-integrations) for loader availability and optional hooks. Install the same file on every client and on the server. Fabric builds also require Fabric API. Install Jade and Carry On separately if you want those features. A hook in the JAR does not guarantee that a particular third-party mod version will run on your client or server.
+Choose a [file on CurseForge](https://www.curseforge.com/minecraft/mc-mods/village-management) for your exact game version and loader. See the [build matrix](ports/README.md#optional-integrations) for loader availability and optional hooks. Install the same file on every client and on the server. Fabric builds also require Fabric API. Install Jade and Carry On separately if you want those features. A hook in the JAR does not guarantee that a particular third-party mod version will run on your client or server.
 
 Each player can use their own Minecraft language, with English as the fallback.
 
 ### Minecraft 1.17 to 1.19.4
 
-[Download a Fabric or Forge build](https://github.com/influx34/village-management/releases/tag/v2.8.0-mc1.17-1.19.4). Use Java 17. Fabric covers 1.17 through 1.19.4. Forge covers 1.17.1 through 1.19.4. On Forge 1.19 (41.1.0), use Jade 7.3.0 if you want tooltips. Jade 8.9.2 requires a newer Forge loader.
+[Download a Fabric or Forge build](https://www.curseforge.com/minecraft/mc-mods/village-management). Use Java 17. Fabric covers 1.17 through 1.19.4. Forge covers 1.17.1 through 1.19.4. On Forge 1.19 (41.1.0), use Jade 7.3.0 if you want tooltips. Jade 8.9.2 requires a newer Forge loader.
 
 ### Fabric 1.20.1
 
 1. Use Minecraft Java Edition 1.20.1 with Java 17 and [Fabric Loader](https://fabricmc.net/use/installer/) 0.15.3 or later.
-2. Put [Fabric API for 1.20.1](https://modrinth.com/mod/fabric-api/versions?g=1.20.1) and [the mod JAR](https://github.com/influx34/village-management/releases/download/v2.8.0/belediye-fabric-1.20.1-2.8.0.jar) in your instance's `mods` folder. For multiplayer, install both on the server and on every client.
+2. Put [Fabric API for 1.20.1](https://modrinth.com/mod/fabric-api/versions?g=1.20.1) and [the Fabric 1.20.1 mod JAR](https://www.curseforge.com/minecraft/mc-mods/village-management) in your instance's `mods` folder. For multiplayer, install both on the server and on every client.
 3. Place the Town Hall Management Desk near adult villagers and right-click it to see who has registered.
 
 ### Fabric 26.x
 
-[Download Village Management 2.8.0 for Fabric 26.1 through 26.4](https://github.com/influx34/village-management/releases/tag/v2.8.0-fabric-26.1-26.4). Choose the exact Minecraft version on both sides. Install Java 25, Fabric Loader 0.20.1 or later and the matching Fabric API. Back up the world before upgrading.
+[Download Village Management 2.8.0 for Fabric 26.1 through 26.4](https://www.curseforge.com/minecraft/mc-mods/village-management). Choose the exact Minecraft version on both sides. Install Java 25, Fabric Loader 0.20.1 or later and the matching Fabric API. Back up the world before upgrading.
 
 Fabric 26.1 through 26.3 includes hooks for both Jade and Carry On. Fabric 26.4 includes only the Jade hook. Jade shows a villager's profession and, when available, wealth. Carry On preserves the worker assignment when you move a chest.
 
@@ -46,7 +45,7 @@ Fabric 26.1 through 26.3 includes hooks for both Jade and Carry On. Fabric 26.4 
 
 ### Forge and NeoForge 26.x
 
-[Download Village Management 2.8.0 for Forge and NeoForge](https://github.com/influx34/village-management/releases/tag/v2.8.0-forge-neoforge-26.1-26.4). Use Java 25 and install the same file on both sides. Match the loader and the exact Minecraft version. Back up your world before upgrading.
+[Download Village Management 2.8.0 for Forge and NeoForge](https://www.curseforge.com/minecraft/mc-mods/village-management). Use Java 25 and install the same file on both sides. Match the loader and the exact Minecraft version. Back up your world before upgrading.
 
 | Minecraft | Hooks included on Forge | Hooks included on NeoForge |
 | --- | --- | --- |
@@ -58,7 +57,7 @@ On **Forge and NeoForge 26.1 and 26.1.1**, use the base mod alone. The optional 
 
 ### Minecraft 1.21 to 1.21.11
 
-[Download Village Management 2.8.0 for Minecraft 1.21.x](https://github.com/influx34/village-management/releases/tag/v2.8.0-mc1.21.x). Choose the exact Minecraft version and loader. Use Java 21 and the same JAR on both sides. Back up your world first.
+[Download Village Management 2.8.0 for Minecraft 1.21.x](https://www.curseforge.com/minecraft/mc-mods/village-management). Choose the exact Minecraft version and loader. Use Java 21 and the same JAR on both sides. Back up your world first.
 
 Fabric requires the matching Fabric API. The JAR metadata specifies these minimum Fabric Loader versions.
 
@@ -74,7 +73,7 @@ Fabric requires the matching Fabric API. The JAR metadata specifies these minimu
 
 ### Minecraft 1.20 to 1.20.6
 
-[Download the matching 1.20.x file](https://github.com/influx34/village-management/releases/tag/v2.8.0-mc1.20.x). For Fabric 1.20.1, use the separate download above.
+[Download the matching 1.20.x file](https://www.curseforge.com/minecraft/mc-mods/village-management). For Fabric 1.20.1, follow the [installation steps above](#fabric-1201).
 
 Use Java 17 through 1.20.4 and Java 21 for 1.20.5 and 1.20.6. Fabric covers all seven releases. Forge skips 1.20.5. NeoForge starts at 1.20.1, where the original NeoForge 47.1.106 loader uses the Forge 1.20.1 JAR. For NeoForge 1.20.2 through 1.20.6, choose the dedicated NeoForge file.
 

@@ -1,5 +1,7 @@
 # Village Management for NeoForge 1.20.5 and 1.20.6
 
+[Download Village Management on CurseForge](https://www.curseforge.com/minecraft/mc-mods/village-management). Choose the file for your Minecraft version and loader.
+
 Use a matching game and loader on both sides of the connection. These builds require Java 21.
 
 | Minecraft | NeoForge build | Java | Gradle |
@@ -35,4 +37,4 @@ The NeoForge bindings use typed play payloads and NeoForge event registration. L
 
 [Optional hooks](../README.md#optional-integrations) require separately installed mods. Check compatibility with your exact game and loader versions.
 
-**[2.8.0 release checks](https://github.com/influx34/village-management/releases/tag/v2.8.0-mc1.20.x)** — Dedicated-server tests covered fresh worlds, saves, restarts, villager data and trading. Client visuals were outside the test scope.
+**2.8.0 release checks** — Dedicated-server tests covered fresh worlds, saves, restarts, villager data and trading. Client visuals were outside the test scope.

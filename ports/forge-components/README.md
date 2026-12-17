@@ -1,5 +1,7 @@
 # Village Management for Minecraft 1.20.6 and Forge
 
+[Download Village Management on CurseForge](https://www.curseforge.com/minecraft/mc-mods/village-management). Choose the file for your Minecraft version and loader.
+
 This build targets Forge 50.2.15 with Java 21. Install the mod on both the
 client and server.
 
@@ -31,4 +33,4 @@ This build includes neither the Jade hook nor the Carry On hook.
 
 See the [build matrix](../README.md#optional-integrations) for other targets.
 
-**[2.8.0 release checks](https://github.com/influx34/village-management/releases/tag/v2.8.0-mc1.20.x)** — Dedicated-server tests covered fresh worlds, saves, restarts, villager data and trading. Client visuals were outside the test scope.
+**2.8.0 release checks** — Dedicated-server tests covered fresh worlds, saves, restarts, villager data and trading. Client visuals were outside the test scope.

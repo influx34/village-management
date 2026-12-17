@@ -1,5 +1,7 @@
 # Village Management for Fabric 26.2, 26.3 and 26.4
 
+[Download Village Management on CurseForge](https://www.curseforge.com/minecraft/mc-mods/village-management). Choose the file for your Minecraft version and loader.
+
 Install the same game-specific mod JAR on the server and client. Use Java 25 and Fabric Loader 0.20.1.
 
 | Minecraft | Fabric API | Build command |
@@ -25,4 +27,4 @@ Test on a copy of your world. Check multiplayer, other mods and visual behavior 
 
 Carry On preserves chest assignments after relocation and restart on 26.2 and 26.3. The 26.4 build has no Carry On hook.
 
-**[2.8.0 release checks](https://github.com/influx34/village-management/releases/tag/v2.8.0-fabric-26.1-26.4)** — Automated tests covered save and reload, villager and desk identities, coins, trading and client class loading. Visual gameplay and live multiplayer were outside the test scope.
+**2.8.0 release checks** — Automated tests covered save and reload, villager and desk identities, coins, trading and client class loading. Visual gameplay and live multiplayer were outside the test scope.

@@ -1,5 +1,7 @@
 # Village Management for Minecraft 26.2 through 26.4 and Forge
 
+[Download Village Management on CurseForge](https://www.curseforge.com/minecraft/mc-mods/village-management). Choose the file for your Minecraft version and loader.
+
 Use JDK 25 and Gradle 9.4.0. Install the matching JAR on the client and server.
 
 | Minecraft | Forge | Gradle property |
@@ -37,4 +39,4 @@ Keep the repository layout intact. The module uses the common code in
 
 [Optional hooks](../README.md#optional-integrations) require separately installed mods. Check compatibility with your exact game and loader versions.
 
-**[2.8.0 release checks](https://github.com/influx34/village-management/releases/tag/v2.8.0-forge-neoforge-26.1-26.4)** — Server tests covered village records, coins, desk placement, saving and reloading. Client checks covered code compatibility only.
+**2.8.0 release checks** — Server tests covered village records, coins, desk placement, saving and reloading. Client checks covered code compatibility only.

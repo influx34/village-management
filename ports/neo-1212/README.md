@@ -1,5 +1,7 @@
 # Village Management for NeoForge 1.21.2 through 1.21.4
 
+[Download Village Management on CurseForge](https://www.curseforge.com/minecraft/mc-mods/village-management). Choose the file for your Minecraft version and loader.
+
 Use Java 21 on both the client and server. The mod is compiled for one game version at a time.
 
 | Minecraft | NeoForge build | Shared game adapters | Worker tool rendering |
@@ -40,4 +42,4 @@ Keep `../../src/main`, `../economy`, `../forge-legacy/src`, `../fabric-legacy/sr
 
 **Compatibility note.** On dedicated servers running NeoForge 1.21.2, leave out Jade 16.0.1. It loads client classes during startup.
 
-**[2.8.0 release checks](https://github.com/influx34/village-management/releases/tag/v2.8.0-mc1.21.x)** — Automated server tests covered trades, prices, villager identities, coins and world reloads. Visual gameplay and live multiplayer were outside the test scope.
+**2.8.0 release checks** — Automated server tests covered trades, prices, villager identities, coins and world reloads. Visual gameplay and live multiplayer were outside the test scope.

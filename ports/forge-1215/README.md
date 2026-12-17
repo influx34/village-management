@@ -1,5 +1,7 @@
 # Village Management for Minecraft 1.21.5 and Forge
 
+[Download Village Management on CurseForge](https://www.curseforge.com/minecraft/mc-mods/village-management). Choose the file for your Minecraft version and loader.
+
 This build targets Forge 55.1.18 on Java 21. Install the same mod build on the
 client and server. It uses typed saved data, chunk tickets for fishing and
 recalls, and the 1.21.5 rendering and item formats.
@@ -29,4 +31,4 @@ The build includes the Carry On hook only.
 
 [Optional hooks](../README.md#optional-integrations) require separately installed mods. Check compatibility with your exact game and loader versions.
 
-**[2.8.0 release checks](https://github.com/influx34/village-management/releases/tag/v2.8.0-mc1.21.x)** — Automated server tests covered trades, prices, villager identities, coins and world reloads. Visual gameplay and live multiplayer were outside the test scope.
+**2.8.0 release checks** — Automated server tests covered trades, prices, villager identities, coins and world reloads. Visual gameplay and live multiplayer were outside the test scope.
