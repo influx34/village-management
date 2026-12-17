@@ -1,8 +1,7 @@
 # Village Management for Minecraft 1.20.6 and Forge
 
-This beta targets Forge 50.2.15 with Java 21. Install the mod on both the
-client and server. The optional Carry On and Jade hooks are omitted on this
-target.
+This build targets Forge 50.2.15 with Java 21. Install the mod on both the
+client and server.
 
 ## Build from the repository
 
@@ -25,3 +24,11 @@ The build checks the selected Forge runtime files and GLFW against published
 SHA-1 digests. It mirrors Forge's block entity supplier access rule in a
 compile-only directory. Minecraft classes, Forge libraries and the compile-only
 files stay out of the mod JAR.
+
+## Optional integrations in 2.8.0
+
+This build includes neither the Jade hook nor the Carry On hook.
+
+See the [build matrix](../README.md#optional-integrations) for other targets.
+
+**[2.8.0 release checks](https://github.com/influx34/village-management/releases/tag/v2.8.0-mc1.20.x)** — Dedicated-server tests covered fresh worlds, saves, restarts, villager data and trading. Client visuals were outside the test scope.

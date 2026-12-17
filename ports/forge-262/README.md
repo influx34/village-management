@@ -27,4 +27,14 @@ running the game still require JDK 25.
 Keep the repository layout intact. The module uses the common code in
 `../../src/main` and the adjacent `economy`, `fabric-1219`, `fabric-261`,
 `fabric-262`, `fabric-legacy`, `forge-261`, `forge-components` and `forge-legacy` modules.
-The optional Carry On and Jade integrations are omitted.
+
+## Optional integrations in 2.8.0
+
+| Minecraft | Hooks included in the JAR |
+| --- | --- |
+| 26.2, 26.3 | Carry On |
+| 26.4 | None |
+
+[Optional hooks](../README.md#optional-integrations) require separately installed mods. Check compatibility with your exact game and loader versions.
+
+**[2.8.0 release checks](https://github.com/influx34/village-management/releases/tag/v2.8.0-forge-neoforge-26.1-26.4)** — Server tests covered village records, coins, desk placement, saving and reloading. Client checks covered code compatibility only.

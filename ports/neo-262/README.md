@@ -24,4 +24,15 @@ The output goes to `build/<version>/libs/`. Keep `../../src/main`, `../economy`,
 
 The port uses the overworld clock for shift timing and environment attributes for sleep and irrigation. The depot adapter rechecks ownership for each transaction so a cached pipe cannot keep using a newly assigned chest.
 
-Try upgrades on copies of existing saves. Dedicated server tests and bytecode checks do not cover multiplayer logins or the on-screen appearance of worker animations. The optional Carry On and Jade integrations are omitted.
+Try upgrades on copies of existing saves. Dedicated server tests and bytecode checks do not cover multiplayer logins or the on-screen appearance of worker animations.
+
+## Optional integrations in 2.8.0
+
+| Minecraft | Hooks included in the JAR |
+| --- | --- |
+| 26.2, 26.3 | Jade + Carry On |
+| 26.4 | Jade |
+
+[Optional hooks](../README.md#optional-integrations) require separately installed mods. Check compatibility with your exact game and loader versions.
+
+**[2.8.0 release checks](https://github.com/influx34/village-management/releases/tag/v2.8.0-forge-neoforge-26.1-26.4)** — Server tests covered village records, coins, desk placement, saving and reloading. Client checks covered code compatibility only.

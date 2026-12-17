@@ -26,4 +26,12 @@ The output goes to `build/<version>/libs/`. Keep `../../src/main`, `../economy`,
 
 The port uses the 1.21.6 storage API with registry-aware item codecs. Fishing and recall register transient tickets. Worker rendering extracts the tool, pose and swing before drawing. Gradle checks the pricing inputs, recipes, mixins, ticket registration and item models in the output JAR.
 
-Try upgrades on copies of existing saves. Dedicated server tests and bytecode checks do not cover live multiplayer connections or the on-screen appearance of worker animations. The optional Carry On and Jade integrations are omitted from these builds.
+Try upgrades on copies of existing saves. Dedicated server tests and bytecode checks do not cover live multiplayer connections or the on-screen appearance of worker animations.
+
+## Optional integrations in 2.8.0
+
+The build includes hooks for Jade and Carry On.
+
+[Optional hooks](../README.md#optional-integrations) require separately installed mods. Check compatibility with your exact game and loader versions.
+
+**[2.8.0 release checks](https://github.com/influx34/village-management/releases/tag/v2.8.0-mc1.21.x)** — Automated server tests covered trades, prices, villager identities, coins and world reloads. Visual gameplay and live multiplayer were outside the test scope.

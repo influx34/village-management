@@ -1,4 +1,4 @@
-# Village Management · Forge and NeoForge beta builds
+# Village Management · Forge and NeoForge 1.20–1.20.4
 
 Use Java 17 and the repository's Gradle 8.1 wrapper. Run the commands from the repository root. On Windows, replace `./gradlew` with `.\gradlew.bat`. Build one Minecraft version at a time.
 
@@ -9,7 +9,9 @@ Use Java 17 and the repository's Gradle 8.1 wrapper. Run the commands from the r
 | 1.20.3 | 49.0.2 | 20.3.8-beta |
 | 1.20.4 | 49.2.13 | 20.4.253 |
 
-The adapters use the shared sources in `src/main`, price tables in `ports/economy` and the stem adapter in `ports/fabric-legacy/src/stem/java`. The build checks the mod metadata, mixin classes, desk and coin recipes, price catalog, production rules and furnace inputs inside the final archive. The 1.20 Forge build includes optional Jade and Carry On integrations. These hooks are omitted on the other targets in this directory.
+The adapters use the shared sources in `src/main`, price tables in `ports/economy` and the stem adapter in `ports/fabric-legacy/src/stem/java`. The build checks the mod metadata, mixin classes, desk and coin recipes, price catalog, production rules and furnace inputs inside the final archive.
+
+For Minecraft 1.20.1, use the [separate Forge project](../forge-1.20.1/). Its JAR also runs on NeoForge 47.1.106.
 
 ## Forge
 
@@ -37,3 +39,16 @@ The result is in `ports/forge-legacy/build/neo-<minecraft>/libs/`. Only the mod 
 ## Scope
 
 Dedicated-server tests exercise the desk, coin data, villager registration and identity persistence across a restart. They do not cover client rendering, live packet exchanges, every job or third-party integrations. Test each target with a matching client and a disposable world before using it with existing saves.
+
+## Optional integrations in 2.8.0
+
+| Minecraft | Forge hooks | NeoForge hooks |
+| --- | --- | --- |
+| 1.20 | Jade + Carry On | No build |
+| 1.20.2 | Jade | Jade |
+| 1.20.3 | Jade | None |
+| 1.20.4 | Jade + Carry On | Jade + Carry On |
+
+[Optional hooks](../README.md#optional-integrations) require separately installed mods. Check compatibility with your exact game and loader versions.
+
+**[2.8.0 release checks](https://github.com/influx34/village-management/releases/tag/v2.8.0-mc1.20.x)** — Dedicated-server tests covered fresh worlds, saves, restarts, villager data and trading. Client visuals were outside the test scope.

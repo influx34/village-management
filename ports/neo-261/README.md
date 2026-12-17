@@ -1,4 +1,4 @@
-# Village Management for NeoForge 26.1
+# Village Management for NeoForge 26.1 through 26.1.2
 
 These builds require Java 25 and Gradle 9.4.0. Match the Minecraft and NeoForge versions on both sides.
 
@@ -24,4 +24,17 @@ The output goes to `build/<version>/libs/`. Keep `../../src/main`, `../economy`,
 
 The port uses the overworld clock for shift timing and environment attributes for sleep and irrigation. The depot adapter rechecks ownership for each transaction so a cached pipe cannot keep using a newly assigned chest.
 
-Try upgrades on copies of existing saves. Dedicated server tests and bytecode checks do not cover multiplayer logins or the on-screen appearance of worker animations. The optional Carry On and Jade integrations are omitted.
+Try upgrades on copies of existing saves. Dedicated server tests and bytecode checks do not cover multiplayer logins or the on-screen appearance of worker animations.
+
+## Optional integrations in 2.8.0
+
+| Minecraft | Hooks included in the JAR |
+| --- | --- |
+| 26.1, 26.1.1 | None |
+| 26.1.2 | Jade + Carry On |
+
+[Optional hooks](../README.md#optional-integrations) require separately installed mods. Check compatibility with your exact game and loader versions.
+
+**Compatibility note.** Use the base mod alone on 26.1 and 26.1.1. The optional builds tested required newer loader APIs. This adapter enables the integration script only for 26.1.2.
+
+**[2.8.0 release checks](https://github.com/influx34/village-management/releases/tag/v2.8.0-forge-neoforge-26.1-26.4)** — Server tests covered village records, coins, desk placement, saving and reloading. Client checks covered code compatibility only.

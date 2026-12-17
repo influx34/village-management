@@ -1,6 +1,6 @@
 # Village Management for Fabric 1.20.5 and 1.20.6
 
-These experimental builds use Java 21, Gradle 8.7, Loom 1.6.12 and Fabric Loader 0.15.11.
+These builds use Java 21, Gradle 8.7, Loom 1.6.12 and Fabric Loader 0.15.11.
 
 | Minecraft | Fabric API used for testing |
 | --- | --- |
@@ -20,4 +20,15 @@ The remapped mod is in `build/<version>/libs/`. Keep the repository's shared `..
 
 The port uses the game’s component-aware item format, typed Fabric networking and registry-aware save methods. Unversioned legacy item stacks in mod-owned records with the old `Count` field go through Minecraft's item data fixer using the 1.20.1 data version. Town Hall Desk drops carry the desk ID through custom data.
 
-The game must still be tested with copies of existing worlds before upgrading a live save. Jade and Carry On integrations are omitted from these builds. Dedicated server checks do not cover client screens or actual multiplayer sessions.
+The game must still be tested with copies of existing worlds before upgrading a live save.
+
+## Optional integrations in 2.8.0
+
+| Minecraft | Hooks included in the JAR |
+| --- | --- |
+| 1.20.5 | Jade |
+| 1.20.6 | Jade + Carry On |
+
+[Optional hooks](../README.md#optional-integrations) require separately installed mods. Check compatibility with your exact game and loader versions.
+
+**[2.8.0 release checks](https://github.com/influx34/village-management/releases/tag/v2.8.0-mc1.20.x)** — Dedicated-server tests covered fresh worlds, saves, restarts, villager data and trading. Client visuals were outside the test scope.

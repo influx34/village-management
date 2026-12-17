@@ -27,5 +27,17 @@ The distributable mod is under `build/<game-version>/libs/`. Minecraft libraries
 Keep `../../src/main`, `../economy`, `../forge-legacy/src`, `../fabric-legacy/src/stem/java` and the selected game adapter alongside this project. The adapter provides stack migration, enchantments, worker visuals and target-specific transforms. Only the NeoForge packet codec is compiled. The build checks recipes, prices, mixins and the item model definitions introduced in 1.21.4.
 
 ## Scope
+ Dedicated server tests and static checks of client rendering methods do not cover a real multiplayer login or the final appearance on screen. Test upgrades on a copy of any existing save.
 
-The optional Carry On and Jade integrations are omitted. Dedicated server tests and static checks of client rendering methods do not cover a real multiplayer login or the final appearance on screen. Test upgrades on a copy of any existing save.
+## Optional integrations in 2.8.0
+
+| Minecraft | Hooks included in the JAR |
+| --- | --- |
+| 1.21.2 | Jade |
+| 1.21.3, 1.21.4 | Jade + Carry On |
+
+[Optional hooks](../README.md#optional-integrations) require separately installed mods. Check compatibility with your exact game and loader versions.
+
+**Compatibility note.** On dedicated servers running NeoForge 1.21.2, leave out Jade 16.0.1. It loads client classes during startup.
+
+**[2.8.0 release checks](https://github.com/influx34/village-management/releases/tag/v2.8.0-mc1.21.x)** — Automated server tests covered trades, prices, villager identities, coins and world reloads. Visual gameplay and live multiplayer were outside the test scope.

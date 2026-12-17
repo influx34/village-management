@@ -23,4 +23,17 @@ The remapped JAR is in `build/<version>/libs/`. Keep the shared sources in `../.
 - Mining and forestry use the inclusive upper height and section bounds introduced by this version.
 - The librarian reads enchantments and levels from the server's dynamic registry.
 
-These are experimental builds. Jade and Carry On integrations are omitted. Test upgrades on copies of existing worlds. Dedicated server tests do not exercise client rendering, screens or real multiplayer sessions.
+Test upgrades on copies of existing worlds.
+
+## Optional integrations in 2.8.0
+
+| Minecraft | Hooks included in the JAR |
+| --- | --- |
+| 1.21.2 | Jade |
+| 1.21.3 | Jade + Carry On |
+
+[Optional hooks](../README.md#optional-integrations) require separately installed mods. Check compatibility with your exact game and loader versions.
+
+**Compatibility note.** On dedicated servers running Fabric 1.21.2, leave out Jade 16.0.0. It loads client classes during startup.
+
+**[2.8.0 release checks](https://github.com/influx34/village-management/releases/tag/v2.8.0-mc1.21.x)** — Automated server tests covered trades, prices, villager identities, coins and world reloads. Visual gameplay and live multiplayer were outside the test scope.

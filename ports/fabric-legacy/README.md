@@ -1,6 +1,6 @@
 # Village Management for Fabric 1.20 through 1.20.4
 
-These experimental builds use the shared 1.20.1 source tree. Build 1.20.1 from the main project. Build the other four targets from this directory with JDK 17 and Gradle 8.1.
+These builds use the shared 1.20.1 source tree. Build 1.20.1 from the main project. Build the other four targets from this directory with JDK 17 and Gradle 8.1.
 
 ```sh
 gradle -Pmc=1.20   --project-cache-dir .gradle/mc120  build
@@ -18,4 +18,8 @@ The remapped JAR for each exact game version is in `build/<version>/libs/`. Keep
 | 1.20.3 | 0.91.1+1.20.3 | Included | Omitted |
 | 1.20.4 | 0.91.1+1.20.4 | Included | Included |
 
-Jade and Carry On are optional compile-time dependencies. The dedicated server smoke test uses Fabric Loader 0.15.3, Fabric API and Village Management alone. It checks a Town Hall Desk, its item and identifier, 279 coins in one chest slot, a managed villager and its purse, then saves and restarts the same world to verify persistence. Client screens, multiplayer, job workflows, trades, optional integrations and existing-world migrations need separate testing.
+The build uses compile-only dependencies for the hooks listed above. Install the optional mods separately at runtime. The dedicated server smoke test uses Fabric Loader 0.15.3, Fabric API and Village Management alone. It checks a Town Hall Desk, its item and identifier, 279 coins in one chest slot, a managed villager and its purse, then saves and restarts the same world to verify persistence. Client screens, multiplayer, job workflows, optional integrations and existing-world migrations need separate testing.
+
+## Release checks
+
+**[2.8.0 release checks](https://github.com/influx34/village-management/releases/tag/v2.8.0-mc1.20.x)** — Dedicated-server tests covered fresh worlds, saves, restarts, villager data and trading. Client visuals were outside the test scope.

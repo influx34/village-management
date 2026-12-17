@@ -1,4 +1,4 @@
-# Village Management for Minecraft 1.21 and Forge
+# Village Management for Minecraft 1.21 and 1.21.1 on Forge
 
 Use Java 21 and install the same mod build on the client and server.
 
@@ -7,9 +7,8 @@ Use Java 21 and install the same mod build on the client and server.
 | 1.21 | 51.0.33 | `-Pmc=1.21` |
 | 1.21.1 | 52.1.21 | `-Pmc=1.21.1` |
 
-This beta uses the world's enchantment registry, the 1.21 data pack layout
-and the packed color argument in the villager rendering layer. The optional
-Carry On and Jade integrations are omitted.
+This build uses the world's enchantment registry, the 1.21 data pack layout
+and the packed color argument in the villager rendering layer.
 
 ## Building a specific version
 
@@ -32,3 +31,16 @@ Keep the repository layout intact. This module uses the source tree in
 runtime files and GLFW against their published digests and mirrors the
 block entity supplier access rule for compilation. Third-party libraries
 and compile-only access files stay out of the release JAR.
+
+## Optional integrations in 2.8.0
+
+| Minecraft | Hooks included in the JAR |
+| --- | --- |
+| 1.21 | None |
+| 1.21.1 | Carry On |
+
+[Optional hooks](../README.md#optional-integrations) require separately installed mods. Check compatibility with your exact game and loader versions.
+
+**Compatibility note.** On Forge 51.0.33 for Minecraft 1.21, the configuration watcher can delay shutdown after saving. The release tests used Forge’s generated `forge-server.toml` in `defaultconfigs` before world creation.
+
+**[2.8.0 release checks](https://github.com/influx34/village-management/releases/tag/v2.8.0-mc1.21.x)** — Automated server tests covered trades, prices, villager identities, coins and world reloads. Visual gameplay and live multiplayer were outside the test scope.

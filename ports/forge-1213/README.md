@@ -1,7 +1,6 @@
 # Village Management for Forge 1.21.3 and 1.21.4
 
-Use Java 21 on both the client and server. The first beta omits optional
-Carry On and Jade integrations.
+Use Java 21 on both the client and server.
 
 | Minecraft | Forge | Shared source adapter |
 | --- | --- | --- |
@@ -24,3 +23,13 @@ and the corresponding render state and item component adapters. Forge
 runtime and GLFW inputs are checked against published digests. Client
 classes and the block entity supplier access adjustment are compile-only.
 The build checks loader metadata, mixins, recipe paths and pricing tables.
+
+## Optional integrations in 2.8.0
+
+The build includes the Carry On hook only.
+
+[Optional hooks](../README.md#optional-integrations) require separately installed mods. Check compatibility with your exact game and loader versions.
+
+**Compatibility note.** On dedicated servers running Forge 1.21.3, leave out Carry On. The tested version loads client classes during startup.
+
+**[2.8.0 release checks](https://github.com/influx34/village-management/releases/tag/v2.8.0-mc1.21.x)** — Automated server tests covered trades, prices, villager identities, coins and world reloads. Visual gameplay and live multiplayer were outside the test scope.

@@ -1,6 +1,6 @@
 # Village Management for NeoForge 1.21.5
 
-This experimental build uses Java 21 and NeoForge 21.5.101. Run the matching Minecraft and loader versions on both ends.
+This build uses Java 21 and NeoForge 21.5.101. Run the matching Minecraft and loader versions on both ends.
 
 ## Building from this directory
 
@@ -18,4 +18,12 @@ The output is under `build/1.21.5/libs/`. Keep the repository's `../../src/main`
 
 World records use the 1.21.5 saved data codec and registry lookup. Recall and fishing use two transient ticket types registered by NeoForge. The worker render state captures the active tool and swing from the entity before rendering. Gradle checks the pricing files, worker state, tickets, recipes, mixins and item models inside the final JAR.
 
-Test upgrades on a copy of an existing world. Dedicated server and bytecode checks do not cover a real multiplayer login or the appearance of the client screen. The optional Carry On and Jade integrations are omitted from this build.
+Test upgrades on a copy of an existing world. Dedicated server and bytecode checks do not cover a real multiplayer login or the appearance of the client screen.
+
+## Optional integrations in 2.8.0
+
+The build includes hooks for Jade and Carry On.
+
+[Optional hooks](../README.md#optional-integrations) require separately installed mods. Check compatibility with your exact game and loader versions.
+
+**[2.8.0 release checks](https://github.com/influx34/village-management/releases/tag/v2.8.0-mc1.21.x)** — Automated server tests covered trades, prices, villager identities, coins and world reloads. Visual gameplay and live multiplayer were outside the test scope.

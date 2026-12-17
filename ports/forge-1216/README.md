@@ -11,7 +11,6 @@ client and server.
 
 These builds use Forge's typed event buses and the game's ValueInput and
 ValueOutput APIs. Each target uses its own recipe and pricing tables.
-The optional Carry On and Jade integrations are omitted.
 
 ## Build
 
@@ -32,3 +31,11 @@ Keep the repository layout intact. The module uses the common sources in
 `forge-components` and `forge-legacy` directories. Forge's block entity
 access rules are mirrored during compilation. Third-party code and test
 classes stay out of the distributed mod JAR.
+
+## Optional integrations in 2.8.0
+
+The build includes the Carry On hook only.
+
+[Optional hooks](../README.md#optional-integrations) require separately installed mods. Check compatibility with your exact game and loader versions.
+
+**[2.8.0 release checks](https://github.com/influx34/village-management/releases/tag/v2.8.0-mc1.21.x)** — Automated server tests covered trades, prices, villager identities, coins and world reloads. Visual gameplay and live multiplayer were outside the test scope.
