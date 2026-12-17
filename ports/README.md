@@ -20,7 +20,27 @@ The root build targets Fabric 1.20.1. Each adapter compiles the shared code for 
 
 For NeoForge 20.2 through 20.4, follow the [NeoForge setup guide](forge-legacy/README.md#neoforge). The original Forge and NeoForge 1.20.1 loaders use the same build. On Windows, use `.\gradlew.bat` instead of `./gradlew`.
 
-The Fabric adapters for 1.20 and 1.20.4 include hooks for Jade and Carry On. The 1.20.2 and 1.20.3 Fabric adapters include Jade hooks only. The Forge adapters for 1.20 and 1.20.1 include both hooks. Other Forge and NeoForge 20.x adapters omit those integrations. Optional mod combinations have not been exhaustively tested.
+## Optional integrations
+
+The integration tables for [1.20.x](#minecraft-120-to-1206), [1.17–1.19.4](#older-versions), [1.21.x](#minecraft-121-to-12111) and [26.x](#minecraft-261-through-264) show which integration hooks the build includes. **None** means the mod builds without either hook. **No build** means there is no Village Management JAR for that loader and game version. Install optional mods separately.
+
+For adapters that use [integrations.gradle](optional/integrations.gradle), check the adapter's Gradle conditions before reading [support.tsv](optional/support.tsv). The script selects hooks by Minecraft version and loader. A filename in the table does not establish runtime compatibility. Some earlier adapters configure hooks directly.
+
+### Minecraft 1.20 to 1.20.6
+
+Use Java 17 through 1.20.4 and Java 21 for 1.20.5 and 1.20.6. Get the [1.20.x release](https://github.com/influx34/village-management/releases/tag/v2.8.0-mc1.20.x) or the [separate Fabric 1.20.1 release](https://github.com/influx34/village-management/releases/tag/v2.8.0). NeoForge 47.1.106 uses the Forge 1.20.1 JAR.
+
+| Minecraft | Fabric | Forge | NeoForge |
+| --- | --- | --- | --- |
+| 1.20 | Jade + Carry On | Jade + Carry On | No build |
+| 1.20.1 | Jade + Carry On | Jade + Carry On | Jade + Carry On |
+| 1.20.2 | Jade | Jade | Jade |
+| 1.20.3 | Jade | Jade | None |
+| 1.20.4 | Jade + Carry On | Jade + Carry On | Jade + Carry On |
+| 1.20.5 | Jade | No build | Jade |
+| 1.20.6 | Jade + Carry On | None | Jade + Carry On |
+
+**Reported checks.** Dedicated-server checks covered world creation, saving and reloading, registration, coin storage, merchant pricing and sales. Client rendering, live multiplayer and third-party combinations still need broader testing.
 
 ## Economy
 
@@ -28,9 +48,19 @@ The tables under `economy` list merchant prices in whole coins, production route
 
 ## Older versions
 
-The [1.18 and 1.19 betas](https://github.com/influx34/village-management/releases/tag/v2.8.0-beta.1-mc1.18-1.19) use Java 17. All five 1.19 releases have Fabric and Forge builds. The three 1.18 releases in this group use Fabric. The Fabric builds require the corresponding Fabric API. Only install one loader's file.
+[Village Management 2.8.0 for Minecraft 1.17–1.19.4](https://github.com/influx34/village-management/releases/tag/v2.8.0-mc1.17-1.19.4) uses Java 17. [Fabric](fabric-pre120/README.md) covers every release in this range and requires the matching Fabric API. Forge covers [1.17.1 through 1.18.2](forge-pre119/README.md) and [1.19 through 1.19.4](forge-pre120/README.md). Install only the JAR for your exact version and loader. Never open a newer world in an older Minecraft version.
 
-See the [earlier Fabric](fabric-pre120/README.md) and [Forge 1.19](forge-pre120/README.md) build instructions. Additional targets in the Gradle scripts are experimental until their release files are available. Never load a world from a newer Minecraft version into an older version.
+| Minecraft | Fabric | Forge | NeoForge |
+| --- | --- | --- | --- |
+| 1.17 | None | No build | No build |
+| 1.17.1 | Jade | Jade + Carry On | No build |
+| 1.18, 1.18.1 | None | Jade | No build |
+| 1.18.2 | Jade | Jade + Carry On | No build |
+| 1.19 | None | Jade | No build |
+| 1.19.1 | Jade | Jade | No build |
+| 1.19.2, 1.19.3, 1.19.4 | Jade + Carry On | Jade + Carry On | No build |
+
+**Forge 1.19 only.** Use Jade 7.3.0 for tooltips. Jade 8.9.2 requires a newer Forge loader than the 41.1.0 build used here.
 
 Fabric 1.17 and 1.17.1 use the same earlier Fabric adapter and Java 17. Use Fabric API 0.36.0+1.17 for 1.17 or 0.46.1+1.17 for 1.17.1. Vanilla hopper protection is active. These builds omit the Fabric Transfer API hook.
 
@@ -38,7 +68,7 @@ Fabric 1.17 and 1.17.1 use the same earlier Fabric adapter and Java 17. Use Fabr
 
 For [1.20.5 and 1.20.6](fabric-components/README.md) and [1.21 and 1.21.1](fabric-121/README.md), use Gradle 8.7 and Java 21. Each module has its own instructions and Fabric API versions. The 1.21 builds read enchantments from the running world's registry. Test on a separate save before upgrading an existing world.
 
-For **Fabric 1.21 and 1.21.1**, use beta.2 or newer for the updated villager clothing renderer. The correction applies only to these two Fabric builds.
+For the updated villager clothing renderer on Fabric 1.21 and 1.21.1, use the [2.8.0 release](https://github.com/influx34/village-management/releases/tag/v2.8.0-mc1.21.x).
 
 For [1.21.2 and 1.21.3](fabric-1212/README.md), use Gradle 8.10.2 and Java 21. This adapter uses the new villager render state and ingredient format.
 
@@ -50,9 +80,22 @@ For [1.21.6 through 1.21.8](fabric-1216/README.md), use Gradle 8.12.1 and Java 2
 
 The [1.21.9 and 1.21.10 adapter](fabric-1219/README.md) uses Gradle 8.14.3. The [1.21.11 adapter](fabric-12111/README.md) uses Gradle 9.2.1. Both run on Java 21 and use Minecraft's newer input events and deferred entity rendering.
 
+## Minecraft 1.21 to 1.21.11
+
+Use Java 21 and the [matching 2.8.0 JAR](https://github.com/influx34/village-management/releases/tag/v2.8.0-mc1.21.x) on the server and every client. Fabric requires the corresponding Fabric API and the [minimum Fabric Loader version for your game](../README.md#minecraft-121-to-12111).
+
+| Minecraft | Fabric | Forge | NeoForge |
+| --- | --- | --- | --- |
+| 1.21 | Jade + Carry On | None | Jade + Carry On |
+| 1.21.1 | Jade + Carry On | Carry On | Jade + Carry On |
+| 1.21.2 | Jade | No build | Jade |
+| 1.21.3–1.21.11 | Jade + Carry On | Carry On | Jade + Carry On |
+
+**Dedicated-server startup failures.** Omit Jade 16.0.0 on Fabric 1.21.2, Jade 16.0.1 on NeoForge 1.21.2 and Carry On on Forge 1.21.3. These combinations tried to load client classes during server startup.
+
 ## Additional Forge and NeoForge builds
 
-The [Forge adapter for Minecraft 1.17.1 and 1.18.x](forge-pre119/README.md) uses Java 17. The [NeoForge adapter for 1.20.5 and 1.20.6](neo-components/README.md) uses Java 21 and the matching NeoForge server libraries. Minecraft 1.20.5 was tested with NeoForge 20.5.21-beta.
+The [NeoForge adapter for 1.20.5 and 1.20.6](neo-components/README.md) uses Java 21 and the matching NeoForge server libraries. Minecraft 1.20.5 was tested with NeoForge 20.5.21-beta.
 
 The [Forge 1.20.6](forge-components/README.md) and [NeoForge 1.21 and 1.21.1](neo-121/README.md) adapters use Java 21 and Gradle 8.7. Follow each module's instructions for the game libraries. Only the mod JAR belongs in the mods directory.
 
@@ -64,12 +107,26 @@ The 1.21.6 through 1.21.8 builds use Java 21 and Gradle 8.7. The [Forge adapter]
 
 For 1.21.9 through 1.21.11, see [Forge](forge-1219/README.md), [NeoForge 1.21.9 and 1.21.10](neo-1219/README.md) and [NeoForge 1.21.11](neo-12111/README.md). NeoForge item transfers check the current chest assignment even when a pipe obtained its connection before the assignment.
 
-## Minecraft 26.1, 26.1.1 and 26.1.2
+## Minecraft 26.1 through 26.4
 
-Use Java 25 and the loader that matches your JAR. See the build instructions for [Fabric](fabric-261/README.md), [Forge](forge-261/README.md) and [NeoForge](neo-261/README.md). These versions use the game clock for shift changes and the local environment to determine where villagers can sleep and where farmers can place water.
+Use Java 25. Install the same JAR on the server and all clients. Choose the exact game version from the [Fabric release](https://github.com/influx34/village-management/releases/tag/v2.8.0-fabric-26.1-26.4) or the [Forge and NeoForge release](https://github.com/influx34/village-management/releases/tag/v2.8.0-forge-neoforge-26.1-26.4). Fabric requires Fabric Loader 0.20.1 or later and the matching Fabric API.
 
-## Minecraft 26.2, 26.3 and 26.4
+| Minecraft | Fabric | Forge | NeoForge |
+| --- | --- | --- | --- |
+| 26.1, 26.1.1 | Jade + Carry On | None | None |
+| 26.1.2, 26.2, 26.3 | Jade + Carry On | Carry On | Jade + Carry On |
+| 26.4 | Jade | None | Jade |
 
-Use Java 25. See the build instructions for [Fabric](fabric-262/README.md), [Forge](forge-262/README.md) and [NeoForge](neo-262/README.md). The 26.3 and 26.4 ports use the new loot modifier format to preserve the Town Hall Desk's identity when it is mined. The desk name and internal mod ID remain compatible with the other versions.
+**Forge and NeoForge 26.1 and 26.1.1.** Use the base mod alone. The optional mod versions tested required newer loader APIs. Although the TSV lists entries for both versions, the [Forge](forge-261/build.gradle) and [NeoForge](neo-261/build.gradle) adapters for the 26.1 series apply the integration script only on 26.1.2.
 
-These builds include the village professions, municipal desk, currency and trading systems. They omit the optional Jade and Carry On integrations. The dedicated server checks leave client rendering, real multiplayer sessions and third-party mod compatibility to be tested separately.
+**Reported tests.** The [release notes in the main README](../README.md#fabric-26x) report Carry On testing on Fabric through 26.3. Dedicated-server checks alone cannot verify client rendering, live multiplayer or every optional mod combination. Back up your world and test the exact combination on a copy.
+
+### Minecraft 26.1, 26.1.1 and 26.1.2
+
+See the build instructions for [Fabric](fabric-261/README.md), [Forge](forge-261/README.md) and [NeoForge](neo-261/README.md). These versions use the game clock for shift changes and the local environment to determine where villagers can sleep and where farmers can place water.
+
+### Minecraft 26.2, 26.3 and 26.4
+
+See the build instructions for [Fabric](fabric-262/README.md), [Forge](forge-262/README.md) and [NeoForge](neo-262/README.md). The 26.3 and 26.4 ports use the new loot modifier format to preserve the Town Hall Desk's identity when it is mined. The desk name and internal mod ID remain compatible with the other versions.
+
+These builds include the village professions, municipal desk, currency and trading systems.
