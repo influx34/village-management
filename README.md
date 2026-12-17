@@ -22,11 +22,13 @@ Give villagers paid jobs, watch them work and trade with them in a village econo
 
 ## Play
 
-Choose a [download](https://github.com/influx34/village-management/releases) for your exact game version and loader. Loader availability varies by version. Install the same file on every client and on the server. Fabric builds also require Fabric API. Each player can use their own Minecraft language, with English as the fallback.
+Choose a [download](https://github.com/influx34/village-management/releases) for your exact game version and loader. See the [build matrix](ports/README.md#optional-integrations) for loader availability and optional hooks. Install the same file on every client and on the server. Fabric builds also require Fabric API. Install Jade and Carry On separately if you want those features. A hook in the JAR does not guarantee that a particular third-party mod version will run on your client or server.
+
+Each player can use their own Minecraft language, with English as the fallback.
 
 ### Minecraft 1.17 to 1.19.4
 
-[Download a Fabric or Forge build](https://github.com/influx34/village-management/releases/tag/v2.8.0-mc1.17-1.19.4). Fabric covers 1.17 through 1.19.4. Forge starts at 1.17.1. On Forge 1.19, use Jade 7.3.0 if you want tooltips. Jade 8.9.2 requires a newer Forge loader.
+[Download a Fabric or Forge build](https://github.com/influx34/village-management/releases/tag/v2.8.0-mc1.17-1.19.4). Use Java 17. Fabric covers 1.17 through 1.19.4. Forge covers 1.17.1 through 1.19.4. On Forge 1.19 (41.1.0), use Jade 7.3.0 if you want tooltips. Jade 8.9.2 requires a newer Forge loader.
 
 ### Fabric 1.20.1
 
@@ -36,38 +38,47 @@ Choose a [download](https://github.com/influx34/village-management/releases) for
 
 ### Fabric 26.x
 
-[Download Village Management 2.8.0 for Fabric 26.1 through 26.4](https://github.com/influx34/village-management/releases/tag/v2.8.0-fabric-26.1-26.4). Choose the exact Minecraft version on both sides. Install Java 25, Fabric Loader 0.20.1 and the matching Fabric API. Back up the world before upgrading.
+[Download Village Management 2.8.0 for Fabric 26.1 through 26.4](https://github.com/influx34/village-management/releases/tag/v2.8.0-fabric-26.1-26.4). Choose the exact Minecraft version on both sides. Install Java 25, Fabric Loader 0.20.1 or later and the matching Fabric API. Back up the world before upgrading.
 
-Jade adds profession and wealth information. With Carry On installed, assigned chests keep their worker after relocation. Carry On was tested through 26.3. On 26.4 only the Jade integration is included.
+Fabric 26.1 through 26.3 includes hooks for both Jade and Carry On. Fabric 26.4 includes only the Jade hook. Jade shows a villager's profession and, when available, wealth. Carry On preserves the worker assignment when you move a chest.
+
+**Test coverage.** Carry On was tested on Fabric through 26.3. See the [26.x build matrix](ports/README.md#minecraft-261-through-264) for the hooks included on each loader.
 
 ### Forge and NeoForge 26.x
 
 [Download Village Management 2.8.0 for Forge and NeoForge](https://github.com/influx34/village-management/releases/tag/v2.8.0-forge-neoforge-26.1-26.4). Use Java 25 and install the same file on both sides. Match the loader and the exact Minecraft version. Back up your world before upgrading.
 
-| Minecraft | Optional integrations on Forge | Optional integrations on NeoForge |
+| Minecraft | Hooks included on Forge | Hooks included on NeoForge |
 | --- | --- | --- |
 | 26.1 and 26.1.1 | None | None |
 | 26.1.2, 26.2 and 26.3 | Carry On | Carry On and Jade |
 | 26.4 | None | Jade |
 
-The optional mod builds tested on 26.1 and 26.1.1 require newer loader APIs. Use the base mod alone on those versions.
+On **Forge and NeoForge 26.1 and 26.1.1**, use the base mod alone. The optional mod versions tested required newer loader APIs.
 
 ### Minecraft 1.21 to 1.21.11
 
 [Download Village Management 2.8.0 for Minecraft 1.21.x](https://github.com/influx34/village-management/releases/tag/v2.8.0-mc1.21.x). Choose the exact Minecraft version and loader. Use Java 21 and the same JAR on both sides. Back up your world first.
 
-* Fabric requires the matching Fabric API. Use Fabric Loader 0.20.1 for the newer builds.
+Fabric requires the matching Fabric API. The JAR metadata specifies these minimum Fabric Loader versions.
+
+| Minecraft | Minimum Fabric Loader |
+| --- | --- |
+| 1.21 through 1.21.8 | 0.16.14 |
+| 1.21.9 and 1.21.10 | 0.17.2 |
+| 1.21.11 | 0.18.3 |
+
 * NeoForge covers all twelve versions. Forge skips 1.21.2 because there is no Forge build for it.
-* On dedicated servers, leave out Jade 16.0.0 on Fabric 1.21.2 and Jade 16.0.1 on NeoForge 1.21.2. Both tried to load client classes during startup. The same issue affected Carry On on Forge 1.21.3.
+* On dedicated servers, leave out Jade 16.0.0 on Fabric 1.21.2 and Jade 16.0.1 on NeoForge 1.21.2. Both tried to load client classes during startup. On Forge 1.21.3, leave out Carry On for the same reason.
 * On Forge 51.0.33 for 1.21, the configuration watcher can keep Java running after the world has saved. Our clean shutdown tests used Forge's generated `forge-server.toml` in `defaultconfigs` before creating the world.
 
 ### Minecraft 1.20 to 1.20.6
 
 [Download the matching 1.20.x file](https://github.com/influx34/village-management/releases/tag/v2.8.0-mc1.20.x). For Fabric 1.20.1, use the separate download above.
 
-Use Java 17 through 1.20.4 and Java 21 for 1.20.5 and 1.20.6. The Forge 1.20.1 file also works with the original NeoForge 47.1.106 loader. Fabric builds require Fabric API.
+Use Java 17 through 1.20.4 and Java 21 for 1.20.5 and 1.20.6. Fabric covers all seven releases. Forge skips 1.20.5. NeoForge starts at 1.20.1, where the original NeoForge 47.1.106 loader uses the Forge 1.20.1 JAR. For NeoForge 1.20.2 through 1.20.6, choose the dedicated NeoForge file.
 
-These builds passed dedicated server checks for new worlds, save and reload, registration, coin storage, merchant pricing and sales. Client rendering, multiplayer sessions and other mod combinations still need broader testing. Try a copy of your world first. See the [build matrix and optional integrations](ports/README.md).
+**Test coverage for 1.20.x.** These builds passed dedicated server checks for new worlds, save and reload, registration, coin storage, merchant pricing and sales. Client rendering, multiplayer sessions and other mod combinations still need broader testing. Try a copy of your world first.
 
 ## Your first day as mayor
 
