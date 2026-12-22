@@ -1,6 +1,6 @@
-# Village Management for Minecraft 26.2 through 26.4 and Forge
+# VillageWake for Minecraft 26.2 through 26.4 and Forge
 
-[Download Village Management on CurseForge](https://www.curseforge.com/minecraft/mc-mods/village-management). Choose the file for your Minecraft version and loader.
+[Download VillageWake on CurseForge](https://www.curseforge.com/minecraft/mc-mods/village-management). Choose the file for your Minecraft version and loader.
 
 Use JDK 25 and Gradle 9.4.0. Install the matching JAR on the client and server.
 
@@ -30,7 +30,7 @@ Keep the repository layout intact. The module uses the common code in
 `../../src/main` and the adjacent `economy`, `fabric-1219`, `fabric-261`,
 `fabric-262`, `fabric-legacy`, `forge-261`, `forge-components` and `forge-legacy` modules.
 
-## Optional integrations in 2.8.0
+## Optional integrations
 
 | Minecraft | Hooks included in the JAR |
 | --- | --- |
@@ -39,4 +39,4 @@ Keep the repository layout intact. The module uses the common code in
 
 [Optional hooks](../README.md#optional-integrations) require separately installed mods. Check compatibility with your exact game and loader versions.
 
-**2.8.0 release checks** — Server tests covered village records, coins, desk placement, saving and reloading. Client checks covered code compatibility only.
+**Previous release checks (2.8.0)** — Server tests covered village records, coins, desk placement, saving and reloading. Client checks covered code compatibility only.

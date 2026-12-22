@@ -1,6 +1,6 @@
-# Village Management for Fabric 1.21.4
+# VillageWake for Fabric 1.21.4
 
-[Download Village Management on CurseForge](https://www.curseforge.com/minecraft/mc-mods/village-management). Choose the file for your Minecraft version and loader.
+[Download VillageWake on CurseForge](https://www.curseforge.com/minecraft/mc-mods/village-management). Choose the file for your Minecraft version and loader.
 
 Use Java 21, Gradle 8.11.1, Fabric Loom 1.9.2 and Fabric Loader 0.16.14.
 
@@ -26,10 +26,10 @@ The remapped JAR is in `build/<version>/libs/`. Keep the shared sources in `../.
 
 Test upgrades on copies of existing worlds.
 
-## Optional integrations in 2.8.0
+## Optional integrations
 
 The build includes hooks for Jade and Carry On.
 
 [Optional hooks](../README.md#optional-integrations) require separately installed mods. Check compatibility with your exact game and loader versions.
 
-**2.8.0 release checks** — Automated server tests covered trades, prices, villager identities, coins and world reloads. Visual gameplay and live multiplayer were outside the test scope.
+**Previous release checks (2.8.0)** — Automated server tests covered trades, prices, villager identities, coins and world reloads. Visual gameplay and live multiplayer were outside the test scope.

@@ -1,6 +1,6 @@
-# Village Management for Minecraft 1.21.9–1.21.11 and Forge
+# VillageWake for Minecraft 1.21.9–1.21.11 and Forge
 
-[Download Village Management on CurseForge](https://www.curseforge.com/minecraft/mc-mods/village-management). Choose the file for your Minecraft version and loader.
+[Download VillageWake on CurseForge](https://www.curseforge.com/minecraft/mc-mods/village-management). Choose the file for your Minecraft version and loader.
 
 Use JDK 21 and Gradle 8.7. Install the matching mod build on both the
 client and server.
@@ -43,10 +43,10 @@ Forge common configuration is still loaded, the hook runs the same Forge
 cleanup once at the end of server exit, after the worlds have been saved.
 The 1.21.10 and 1.21.11 builds use native shutdown handling.
 
-## Optional integrations in 2.8.0
+## Optional integrations
 
 The build includes the Carry On hook only.
 
 [Optional hooks](../README.md#optional-integrations) require separately installed mods. Check compatibility with your exact game and loader versions.
 
-**2.8.0 release checks** — Automated server tests covered trades, prices, villager identities, coins and world reloads. Visual gameplay and live multiplayer were outside the test scope.
+**Previous release checks (2.8.0)** — Automated server tests covered trades, prices, villager identities, coins and world reloads. Visual gameplay and live multiplayer were outside the test scope.

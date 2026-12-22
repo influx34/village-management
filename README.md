@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="docs/images/logo.png" width="126" height="126" alt="Village Management">
+  <img src="docs/images/logo.png" width="126" height="126" alt="VillageWake">
 </p>
 
-<h1 align="center">Village Management</h1>
+<h1 align="center">VillageWake</h1>
 <p align="center">
   Minecraft Java Edition 1.17–26.4 &nbsp; · &nbsp; Fabric, Forge &amp; NeoForge
 </p>
@@ -14,10 +14,32 @@
 
 Give villagers paid jobs, watch them work and trade with them in a village economy where prices respond to supply and demand.
 
-![A fisherman on the village pier looking out over a mountain lake](docs/images/01-Fisherman.jpg)
+![Market morning in Willowmere](docs/images/v3/01-Willowmere.jpg)
+
+[Explore 20 in-game screenshots](docs/gallery.md) · [VillageWake 3.0.0 release notes](https://github.com/influx34/village-management/releases/tag/v3.0.0)
 
 > [!IMPORTANT]
-> **Back up your world before installing.** Village Management replaces vanilla professions and trades when adult villagers load, even before you place a desk. Try the mod in a new world first.
+> **Back up your world before installing.** VillageWake replaces vanilla professions and trades when adult villagers load, even before you place a desk. Try the mod in a new world first.
+
+## Upgrading from Village Management
+
+Make a backup and remove the previous JAR. Install the same VillageWake file on every client and the server. The loader ID is now villagewake. Existing blocks, items and village saves keep the original belediye namespace.
+
+Open an existing desk to give your settlement a permanent name. Right-click a villager, choose **Assign bed**, then right-click a bed. Residents without an assigned bed wait before starting work.
+
+## Families and village life
+
+Arrange a marriage, follow a child through nine days of growth and explore the family tree. Click a portrait to view the villager’s personality, profession and relatives.
+
+| Five generations | A villager’s profile |
+| --- | --- |
+| ![Five generations of one family](docs/images/v3/17-Family-Tree.png) | ![Meet Mae Moss](docs/images/v3/18-Profile.png) |
+
+Happiness belongs to the whole village. Check its history and the municipal budget before paying for a permanent upgrade. An optional sign shows the settlement name, level and population.
+
+| The town sign | Village development |
+| --- | --- |
+| ![A sign at the crossroads](docs/images/v3/03-Village-Sign.jpg) | ![From town to city](docs/images/v3/20-Development.png) |
 
 ## Play
 
@@ -33,11 +55,11 @@ Each player can use their own Minecraft language, with English as the fallback.
 
 1. Use Minecraft Java Edition 1.20.1 with Java 17 and [Fabric Loader](https://fabricmc.net/use/installer/) 0.15.3 or later.
 2. Put [Fabric API for 1.20.1](https://modrinth.com/mod/fabric-api/versions?g=1.20.1) and [the Fabric 1.20.1 mod JAR](https://www.curseforge.com/minecraft/mc-mods/village-management) in your instance's `mods` folder. For multiplayer, install both on the server and on every client.
-3. Place the Town Hall Management Desk near adult villagers and right-click it to see who has registered.
+3. Place the Town Hall Desk near villagers, name your settlement and assign a bed to each resident.
 
 ### Fabric 26.x
 
-[Download Village Management 2.8.0 for Fabric 26.1 through 26.4](https://www.curseforge.com/minecraft/mc-mods/village-management). Choose the exact Minecraft version on both sides. Install Java 25, Fabric Loader 0.20.1 or later and the matching Fabric API. Back up the world before upgrading.
+[Download VillageWake 3.0.0 for Fabric 26.1 through 26.4](https://www.curseforge.com/minecraft/mc-mods/village-management). Choose the exact Minecraft version on both sides. Install Java 25, Fabric Loader 0.20.1 or later and the matching Fabric API. Back up the world before upgrading.
 
 Fabric 26.1 through 26.3 includes hooks for both Jade and Carry On. Fabric 26.4 includes only the Jade hook. Jade shows a villager's profession and, when available, wealth. Carry On preserves the worker assignment when you move a chest.
 
@@ -45,7 +67,7 @@ Fabric 26.1 through 26.3 includes hooks for both Jade and Carry On. Fabric 26.4 
 
 ### Forge and NeoForge 26.x
 
-[Download Village Management 2.8.0 for Forge and NeoForge](https://www.curseforge.com/minecraft/mc-mods/village-management). Use Java 25 and install the same file on both sides. Match the loader and the exact Minecraft version. Back up your world before upgrading.
+[Download VillageWake 3.0.0 for Forge and NeoForge](https://www.curseforge.com/minecraft/mc-mods/village-management). Use Java 25 and install the same file on both sides. Match the loader and the exact Minecraft version. Back up your world before upgrading.
 
 | Minecraft | Hooks included on Forge | Hooks included on NeoForge |
 | --- | --- | --- |
@@ -57,7 +79,7 @@ On **Forge and NeoForge 26.1 and 26.1.1**, use the base mod alone. The optional 
 
 ### Minecraft 1.21 to 1.21.11
 
-[Download Village Management 2.8.0 for Minecraft 1.21.x](https://www.curseforge.com/minecraft/mc-mods/village-management). Choose the exact Minecraft version and loader. Use Java 21 and the same JAR on both sides. Back up your world first.
+[Download VillageWake 3.0.0 for Minecraft 1.21.x](https://www.curseforge.com/minecraft/mc-mods/village-management). Choose the exact Minecraft version and loader. Use Java 21 and the same JAR on both sides. Back up your world first.
 
 Fabric requires the matching Fabric API. The JAR metadata specifies these minimum Fabric Loader versions.
 
@@ -91,32 +113,42 @@ Craft the desk at a crafting table. Leave the two spaces beside the copper ingot
 
 Craft another copper ingot into **100 coins**. Give a farmer a hoe, a bucket and a pickaxe. Mark a field, assign a chest, supply seeds and pay for a shift. Watch the farmer bring water, prepare the soil, plant seeds and deliver the harvest.
 
-If work stops, open **Town Hall → Work status**. It shows the last task, the current goal and what the villager needs.
+If work stops, open **Town Hall → Professions → Work status**. It shows the last task, the current goal and what the villager needs.
 
-![The English Town Hall menu with work status, treasury, discovery log and job assignment](docs/images/08-Town-Hall.png)
+![Running the town](docs/images/v3/04-Town-Hall.png)
 
 ## Seven professions
+
+![Fisherman on the lake](docs/images/v3/09-Fisherman.jpg)
 
 **Fishermen** look for open water near their assigned chests and bring back the catch. The other six professions have their own tools, work routines and ways to earn money.
 
 | Farmer | Lumberjack |
 | :--- | :--- |
-| ![Farmer tending the fields](docs/images/02-Farmer.jpg) | ![Lumberjack cutting a cherry tree](docs/images/03-Lumberjack.jpg) |
+| ![Farmer at harvest time](docs/images/v3/06-Farmer.jpg) | ![Lumberjack in the cherry grove](docs/images/v3/08-Lumberjack.jpg) |
 | Farmers irrigate the soil, plant seeds and harvest ripe crops in the area you mark. | Lumberjacks cut trees in their work area and can replant saplings after the harvest. |
 
 | Miner | Shepherd |
 | :--- | :--- |
-| ![Miner at a coal seam](docs/images/04-Miner.jpg) | ![Shepherd in a sheep pen](docs/images/05-Shepherd.jpg) |
+| ![Miner at the coal face](docs/images/v3/07-Miner.jpg) | ![Shepherd in the paddock](docs/images/v3/10-Shepherd.jpg) |
 | Choose which materials the miner brings back from the mine. | Shepherds shear sheep and breed animals up to the herd size you set. |
 
 | Merchant | Librarian |
 | :--- | :--- |
-| ![Merchant at the village market](docs/images/06-Merchant.jpg) | ![Librarian at the lectern](docs/images/07-Librarian.jpg) |
+| ![Merchant at the market](docs/images/v3/11-Merchant.jpg) | ![Librarian at the lectern](docs/images/v3/12-Librarian.jpg) |
 | Order goods from the village discovery log or sell items directly to a merchant. Villagers also post personal requests at the desk. | Librarians offer enchanted books and unlock higher enchantment levels as they gain experience. |
 
 *Screenshots captured in Minecraft with Complementary Reimagined shaders. Villagers were positioned for the photos. The decorated village and market stall are part of the showcase world.*
 
-## What's new in 2.8.0
+## Shared market
+
+Every trade changes the price for the whole settlement. Sell wool to one merchant and all wool colors become cheaper at every stall. A full stack pays the same as selling each item in succession. When trade pauses, prices gradually return to normal. Villagers also trade with each other.
+
+![Ordering from Finn Wood](docs/images/v3/19-Orders.png)
+
+## Previous releases
+
+### 2.8.0
 
 The merchant now charges for the fuel used to cook or smelt an item. One ordinary furnace operation takes one eighth of a piece of coal. The price rounds up to a whole coin, so a raw salmon worth 1,900 coins becomes a cooked salmon worth 1,904 when coal costs 29. Smoking and campfire cooking use the same reference cost.
 
@@ -144,9 +176,9 @@ cd village-management
 ./gradlew build
 ```
 
-On Windows, run `.\gradlew.bat build` in PowerShell. The output is `build/libs/belediye-fabric-1.20.1-2.8.0.jar`.
+On Windows, run `.\gradlew.bat build` in PowerShell. The output is `build/libs/villagewake-fabric-1.20.1-3.0.0.jar`.
 
-The build checks the SHA-256 hashes of two optional integrations, [Carry On 2.1.2.7](https://modrinth.com/mod/carry-on/version/Mkla4B3q) and [Jade 11.13.3](https://modrinth.com/mod/jade/version/ahavHbAT). Gradle resolves them from Modrinth. You can also put the original files in `libs/` under their published filenames. Neither mod is bundled in the release.
+The build checks the SHA-256 hashes of the optional integrations, [Carry On 2.1.2.7](https://modrinth.com/mod/carry-on/version/Mkla4B3q) and [Jade 11.13.3](https://modrinth.com/mod/jade/version/ahavHbAT). Gradle resolves them from Modrinth. You can also put the original files in `libs/` under their published filenames. The root project also uses Mod Menu 7.2.2 for the settings screen. These mods are separate downloads.
 
 ## License
 

@@ -1,6 +1,6 @@
-# Village Management for Fabric 1.17 through 1.19.4
+# VillageWake for Fabric 1.17 through 1.19.4
 
-[Download Village Management on CurseForge](https://www.curseforge.com/minecraft/mc-mods/village-management). Choose the file for your Minecraft version and loader.
+[Download VillageWake on CurseForge](https://www.curseforge.com/minecraft/mc-mods/village-management). Choose the file for your Minecraft version and loader.
 
 Each build targets one Minecraft version. Use JDK 17 and Gradle 8.1 in this
 directory. For example, to build the 1.19.4 JAR, run
@@ -24,7 +24,7 @@ compatibility with third-party modpacks still need separate testing.
 Use a new, isolated world for testing. Never open a world saved by a newer
 Minecraft version in an older client or server.
 
-## Optional integrations in 2.8.0
+## Optional integrations
 
 | Minecraft | Hooks included in the JAR |
 | --- | --- |
@@ -34,4 +34,4 @@ Minecraft version in an older client or server.
 
 [Optional hooks](../README.md#optional-integrations) require separately installed mods. Check compatibility with your exact game and loader versions.
 
-**2.8.0 release checks** — Dedicated-server tests covered fresh worlds, saves, restarts, villager data and trading. Automated client checks did not cover visual gameplay or manual Carry On interactions.
+**Previous release checks (2.8.0)** — Dedicated-server tests covered fresh worlds, saves, restarts, villager data and trading. Automated client checks did not cover visual gameplay or manual Carry On interactions.

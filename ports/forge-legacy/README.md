@@ -1,6 +1,6 @@
-# Village Management · Forge and NeoForge 1.20–1.20.4
+# VillageWake · Forge and NeoForge 1.20–1.20.4
 
-[Download Village Management on CurseForge](https://www.curseforge.com/minecraft/mc-mods/village-management). Choose the file for your Minecraft version and loader.
+[Download VillageWake on CurseForge](https://www.curseforge.com/minecraft/mc-mods/village-management). Choose the file for your Minecraft version and loader.
 
 Use Java 17 and the repository's Gradle 8.1 wrapper. Run the commands from the repository root. On Windows, replace `./gradlew` with `.\gradlew.bat`. Build one Minecraft version at a time.
 
@@ -42,7 +42,7 @@ The result is in `ports/forge-legacy/build/neo-<minecraft>/libs/`. Only the mod 
 
 Dedicated-server tests exercise the desk, coin data, villager registration and identity persistence across a restart. They do not cover client rendering, live packet exchanges, every job or third-party integrations. Test each target with a matching client and a disposable world before using it with existing saves.
 
-## Optional integrations in 2.8.0
+## Optional integrations
 
 | Minecraft | Forge hooks | NeoForge hooks |
 | --- | --- | --- |
@@ -53,4 +53,4 @@ Dedicated-server tests exercise the desk, coin data, villager registration and i
 
 [Optional hooks](../README.md#optional-integrations) require separately installed mods. Check compatibility with your exact game and loader versions.
 
-**2.8.0 release checks** — Dedicated-server tests covered fresh worlds, saves, restarts, villager data and trading. Client visuals were outside the test scope.
+**Previous release checks (2.8.0)** — Dedicated-server tests covered fresh worlds, saves, restarts, villager data and trading. Client visuals were outside the test scope.

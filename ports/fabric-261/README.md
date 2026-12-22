@@ -1,6 +1,6 @@
-# Village Management for Fabric 26.1, 26.1.1 and 26.1.2
+# VillageWake for Fabric 26.1, 26.1.1 and 26.1.2
 
-[Download Village Management on CurseForge](https://www.curseforge.com/minecraft/mc-mods/village-management). Choose the file for your Minecraft version and loader.
+[Download VillageWake on CurseForge](https://www.curseforge.com/minecraft/mc-mods/village-management). Choose the file for your Minecraft version and loader.
 
 Install the matching game build on the client and server. Use Java 25,
 Fabric Loader 0.20.1 and Fabric API 0.155.5+26.1.2. The API declares

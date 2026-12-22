@@ -1,6 +1,6 @@
-# Village Management for Forge 1.21.3 and 1.21.4
+# VillageWake for Forge 1.21.3 and 1.21.4
 
-[Download Village Management on CurseForge](https://www.curseforge.com/minecraft/mc-mods/village-management). Choose the file for your Minecraft version and loader.
+[Download VillageWake on CurseForge](https://www.curseforge.com/minecraft/mc-mods/village-management). Choose the file for your Minecraft version and loader.
 
 Use Java 21 on both the client and server.
 
@@ -26,7 +26,7 @@ runtime and GLFW inputs are checked against published digests. Client
 classes and the block entity supplier access adjustment are compile-only.
 The build checks loader metadata, mixins, recipe paths and pricing tables.
 
-## Optional integrations in 2.8.0
+## Optional integrations
 
 The build includes the Carry On hook only.
 
@@ -34,4 +34,4 @@ The build includes the Carry On hook only.
 
 **Compatibility note.** On dedicated servers running Forge 1.21.3, leave out Carry On. The tested version loads client classes during startup.
 
-**2.8.0 release checks** — Automated server tests covered trades, prices, villager identities, coins and world reloads. Visual gameplay and live multiplayer were outside the test scope.
+**Previous release checks (2.8.0)** — Automated server tests covered trades, prices, villager identities, coins and world reloads. Visual gameplay and live multiplayer were outside the test scope.

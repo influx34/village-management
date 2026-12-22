@@ -1,6 +1,6 @@
-# Village Management for NeoForge 1.21.2 through 1.21.4
+# VillageWake for NeoForge 1.21.2 through 1.21.4
 
-[Download Village Management on CurseForge](https://www.curseforge.com/minecraft/mc-mods/village-management). Choose the file for your Minecraft version and loader.
+[Download VillageWake on CurseForge](https://www.curseforge.com/minecraft/mc-mods/village-management). Choose the file for your Minecraft version and loader.
 
 Use Java 21 on both the client and server. The mod is compiled for one game version at a time.
 
@@ -31,7 +31,7 @@ Keep `../../src/main`, `../economy`, `../forge-legacy/src`, `../fabric-legacy/sr
 ## Scope
  Dedicated server tests and static checks of client rendering methods do not cover a real multiplayer login or the final appearance on screen. Test upgrades on a copy of any existing save.
 
-## Optional integrations in 2.8.0
+## Optional integrations
 
 | Minecraft | Hooks included in the JAR |
 | --- | --- |
@@ -42,4 +42,4 @@ Keep `../../src/main`, `../economy`, `../forge-legacy/src`, `../fabric-legacy/sr
 
 **Compatibility note.** On dedicated servers running NeoForge 1.21.2, leave out Jade 16.0.1. It loads client classes during startup.
 
-**2.8.0 release checks** — Automated server tests covered trades, prices, villager identities, coins and world reloads. Visual gameplay and live multiplayer were outside the test scope.
+**Previous release checks (2.8.0)** — Automated server tests covered trades, prices, villager identities, coins and world reloads. Visual gameplay and live multiplayer were outside the test scope.

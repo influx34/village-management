@@ -1,6 +1,6 @@
-# Village Management for NeoForge 26.1 through 26.1.2
+# VillageWake for NeoForge 26.1 through 26.1.2
 
-[Download Village Management on CurseForge](https://www.curseforge.com/minecraft/mc-mods/village-management). Choose the file for your Minecraft version and loader.
+[Download VillageWake on CurseForge](https://www.curseforge.com/minecraft/mc-mods/village-management). Choose the file for your Minecraft version and loader.
 
 These builds require Java 25 and Gradle 9.4.0. Match the Minecraft and NeoForge versions on both sides.
 
@@ -28,7 +28,7 @@ The port uses the overworld clock for shift timing and environment attributes fo
 
 Try upgrades on copies of existing saves. Dedicated server tests and bytecode checks do not cover multiplayer logins or the on-screen appearance of worker animations.
 
-## Optional integrations in 2.8.0
+## Optional integrations
 
 | Minecraft | Hooks included in the JAR |
 | --- | --- |
@@ -39,4 +39,4 @@ Try upgrades on copies of existing saves. Dedicated server tests and bytecode ch
 
 **Compatibility note.** Use the base mod alone on 26.1 and 26.1.1. The optional builds tested required newer loader APIs. This adapter enables the integration script only for 26.1.2.
 
-**2.8.0 release checks** — Server tests covered village records, coins, desk placement, saving and reloading. Client checks covered code compatibility only.
+**Previous release checks (2.8.0)** — Server tests covered village records, coins, desk placement, saving and reloading. Client checks covered code compatibility only.

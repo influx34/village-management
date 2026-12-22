@@ -1,6 +1,6 @@
-# Village Management for NeoForge 1.21.5
+# VillageWake for NeoForge 1.21.5
 
-[Download Village Management on CurseForge](https://www.curseforge.com/minecraft/mc-mods/village-management). Choose the file for your Minecraft version and loader.
+[Download VillageWake on CurseForge](https://www.curseforge.com/minecraft/mc-mods/village-management). Choose the file for your Minecraft version and loader.
 
 This build uses Java 21 and NeoForge 21.5.101. Run the matching Minecraft and loader versions on both ends.
 
@@ -22,10 +22,10 @@ World records use the 1.21.5 saved data codec and registry lookup. Recall and fi
 
 Test upgrades on a copy of an existing world. Dedicated server and bytecode checks do not cover a real multiplayer login or the appearance of the client screen.
 
-## Optional integrations in 2.8.0
+## Optional integrations
 
 The build includes hooks for Jade and Carry On.
 
 [Optional hooks](../README.md#optional-integrations) require separately installed mods. Check compatibility with your exact game and loader versions.
 
-**2.8.0 release checks** — Automated server tests covered trades, prices, villager identities, coins and world reloads. Visual gameplay and live multiplayer were outside the test scope.
+**Previous release checks (2.8.0)** — Automated server tests covered trades, prices, villager identities, coins and world reloads. Visual gameplay and live multiplayer were outside the test scope.

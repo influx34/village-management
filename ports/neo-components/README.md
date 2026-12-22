@@ -1,6 +1,6 @@
-# Village Management for NeoForge 1.20.5 and 1.20.6
+# VillageWake for NeoForge 1.20.5 and 1.20.6
 
-[Download Village Management on CurseForge](https://www.curseforge.com/minecraft/mc-mods/village-management). Choose the file for your Minecraft version and loader.
+[Download VillageWake on CurseForge](https://www.curseforge.com/minecraft/mc-mods/village-management). Choose the file for your Minecraft version and loader.
 
 Use a matching game and loader on both sides of the connection. These builds require Java 21.
 
@@ -28,7 +28,7 @@ The project adapts generated copies from `../../src/main`, `../forge-legacy/src`
 
 The NeoForge bindings use typed play payloads and NeoForge event registration. Legacy mod-owned item stacks go through Minecraft's item data fixer, and the desk ID travels with drops as a custom data component. Test upgrades on copies of existing saves.
 
-## Optional integrations in 2.8.0
+## Optional integrations
 
 | Minecraft | Hooks included in the JAR |
 | --- | --- |
@@ -37,4 +37,4 @@ The NeoForge bindings use typed play payloads and NeoForge event registration. L
 
 [Optional hooks](../README.md#optional-integrations) require separately installed mods. Check compatibility with your exact game and loader versions.
 
-**2.8.0 release checks** — Dedicated-server tests covered fresh worlds, saves, restarts, villager data and trading. Client visuals were outside the test scope.
+**Previous release checks (2.8.0)** — Dedicated-server tests covered fresh worlds, saves, restarts, villager data and trading. Client visuals were outside the test scope.

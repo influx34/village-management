@@ -1,6 +1,6 @@
-# Village Management for Forge 1.17.1 and 1.18.x
+# VillageWake for Forge 1.17.1 and 1.18.x
 
-[Download Village Management on CurseForge](https://www.curseforge.com/minecraft/mc-mods/village-management). Choose the file for your Minecraft version and loader.
+[Download VillageWake on CurseForge](https://www.curseforge.com/minecraft/mc-mods/village-management). Choose the file for your Minecraft version and loader.
 
 Build with Gradle 8.1 on a Java 17 JDK from the repository root. The first build downloads Minecraft, Mojang mappings and the selected Forge development files.
 
@@ -21,7 +21,7 @@ Keep the repository's `src/main`, `ports/economy`, `ports/fabric-pre120`, `ports
 
 The build checks loader metadata, mixin classes, both crafting recipes and the version-specific product prices, production rules and furnace tables after remapping. Try upgrades on a copy of your world.
 
-## Optional integrations in 2.8.0
+## Optional integrations
 
 | Minecraft | Hooks included in the JAR |
 | --- | --- |
@@ -30,4 +30,4 @@ The build checks loader metadata, mixin classes, both crafting recipes and the v
 
 [Optional hooks](../README.md#optional-integrations) require separately installed mods. Check compatibility with your exact game and loader versions.
 
-**2.8.0 release checks** — Dedicated-server tests covered fresh worlds, saves, restarts, villager data and trading. Automated client checks did not cover visual gameplay or manual Carry On interactions.
+**Previous release checks (2.8.0)** — Dedicated-server tests covered fresh worlds, saves, restarts, villager data and trading. Automated client checks did not cover visual gameplay or manual Carry On interactions.

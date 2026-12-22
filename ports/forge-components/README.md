@@ -1,6 +1,6 @@
-# Village Management for Minecraft 1.20.6 and Forge
+# VillageWake for Minecraft 1.20.6 and Forge
 
-[Download Village Management on CurseForge](https://www.curseforge.com/minecraft/mc-mods/village-management). Choose the file for your Minecraft version and loader.
+[Download VillageWake on CurseForge](https://www.curseforge.com/minecraft/mc-mods/village-management). Choose the file for your Minecraft version and loader.
 
 This build targets Forge 50.2.15 with Java 21. Install the mod on both the
 client and server.
@@ -27,10 +27,10 @@ SHA-1 digests. It mirrors Forge's block entity supplier access rule in a
 compile-only directory. Minecraft classes, Forge libraries and the compile-only
 files stay out of the mod JAR.
 
-## Optional integrations in 2.8.0
+## Optional integrations
 
 This build includes neither the Jade hook nor the Carry On hook.
 
 See the [build matrix](../README.md#optional-integrations) for other targets.
 
-**2.8.0 release checks** — Dedicated-server tests covered fresh worlds, saves, restarts, villager data and trading. Client visuals were outside the test scope.
+**Previous release checks (2.8.0)** — Dedicated-server tests covered fresh worlds, saves, restarts, villager data and trading. Client visuals were outside the test scope.
