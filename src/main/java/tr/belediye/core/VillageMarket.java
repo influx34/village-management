@@ -99,6 +99,10 @@ final class VillageMarket {
         int unit=versionUnit>0?versionUnit:Math.max(1,Math.toIntExact(((long)copper*100+count-1)/count));
         if(item==Items.COAL_BLOCK && versionUnit==0) unit=9*unitFromTable("coal");
         if(item==tr.belediye.Belediye.DESK.asItem()) unit=3*unitFromTable("chest")+3*unitFromTable("book")+100;
+        if(item==tr.belediye.Belediye.SIGN.asItem()){
+            unit=unitFromTable("oak_sign")+2*unitFromTable("stick")+Coin.COPPER.units;
+            copper=(unit*count+99)/100;
+        }
         int ticks=original.ticks();
         if(historical==null) {
             if(copper>=count*90) ticks=Math.max(ticks,20*1200);

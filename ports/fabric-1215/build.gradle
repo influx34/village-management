@@ -9,7 +9,7 @@ def common = file('../../src/main')
 def metadata = new groovy.json.JsonSlurper().parse(new File(common, 'resources/fabric.mod.json'))
 group = 'tr.belediye'
 version = metadata.version
-base.archivesName = "belediye-fabric-$target"
+base.archivesName = "villagewake-fabric-$target"
 layout.buildDirectory.set(file("build/$target"))
 apply from: '../economy/quotes.gradle'
 apply from: 'components.gradle'
@@ -205,7 +205,7 @@ tasks.named('remapJar') {
                 jar.getInputStream(entry).withCloseable { it.bytes }
             }
             def info = new groovy.json.JsonSlurper().parse(read('fabric.mod.json'))
-            if (info.depends.minecraft != target || info.version != project.version || info.id != 'belediye')
+            if (info.depends.minecraft != target || info.version != project.version || info.id != 'villagewake')
                 throw new GradleException("Unexpected mod metadata for $target")
             if (!java.util.Arrays.equals(prices.bytes, read('belediye/version-prices.properties')))
                 throw new GradleException("Merchant prices do not match Minecraft $target")

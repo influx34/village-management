@@ -1,0 +1,5 @@
+{
+  "parent":"minecraft:recipes/root",
+  "criteria":{"sign":{"trigger":"minecraft:inventory_changed","conditions":{"items":[{"tag":"minecraft:signs"}]}}},
+  "rewards":{"recipes":["belediye:koy_levhasi"]}
+}

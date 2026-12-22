@@ -1,0 +1,164 @@
+// Version bridges for the family, market, sign and village screens. Only the
+// generated loader tree is changed. The base game source is kept portable.
+ext.villageWakePort = { String target ->
+    def pieces=target.tokenize('.').collect{it as int}
+    int ver=pieces[0]*10000+pieces[1]*100+(pieces.size()>2?pieces[2]:0)
+    def scripts=['villagewake','wake-client','wake-legacy'].collect{file("../economy/"+it+".gradle")}
+    scripts.tail().each { project.apply from: it }
+    project.afterEvaluate {
+        tasks.named('processResources').configure {
+            inputs.files(scripts)
+            doLast {
+                def resource={String rel->new File(destinationDir,rel)}
+                def editJson={String rel,Closure migrate->
+                    def f=resource(rel)
+                    if(!f.isFile())throw new GradleException("Missing VillageWake data: "+rel)
+                    def json=new groovy.json.JsonSlurper().parse(f)
+                    migrate(json)
+                    f.setText(groovy.json.JsonOutput.toJson(json),'UTF-8')
+                }
+                if(ver>=12005){
+                    String folder=ver>=12100?'recipe':'recipes'
+                    editJson('data/belediye/'+folder+'/koy_levhasi.json'){recipe->
+                        recipe.result=[id:'belediye:koy_levhasi',count:1]
+                        if(ver>=12102) recipe.key=[C:'minecraft:copper_ingot',S:'#minecraft:signs',P:'minecraft:stick']
+                    }
+                    String advancements=ver>=12100?'advancement':'advancements'
+                    editJson('data/belediye/'+advancements+'/recipes/decorations/koy_levhasi.json'){adv->
+                        adv.criteria.sign.conditions.items=[[items:'#minecraft:signs']]
+                    }
+                }
+                if(ver>=12104){
+                    def model=resource('assets/belediye/items/koy_levhasi.json')
+                    if(!model.isFile())throw new GradleException("Missing village sign item model")
+                }
+                if(ver>=260300){
+                    // The two block halves must never yield two items.
+                    editJson('data/belediye/loot_table/blocks/koy_levhasi.json'){loot->
+                        def pool=loot.pools[0]
+                        pool.remove('conditions')
+                        pool.condition=[type:'minecraft:survives_explosion']
+                        pool.entries[0].condition=[type:'minecraft:match_block',blocks:'belediye:koy_levhasi',state:[half:'lower']]
+                    }
+                }
+            }
+        }
+        def t=tasks.findByName(ver>=260000?'prepareRelease26':'prepareSources') ?: tasks.getByName('prepareCommon')
+        t.inputs.files(scripts)
+        t.doLast {
+            File base=t.name=='prepareCommon'?file("$buildDir/generated/common/java"):t.destinationDir
+            def tree=new File(base,'tr/belediye')
+            if(!new File(tree,'Belediye.java').isFile())throw new GradleException("Missing VillageWake sources in "+tree)
+            project.adaptVillageWake(tree,ver)
+            project.wakeClient(tree,ver)
+            if(ver<12000) project.wakeLegacy(tree,ver)
+        }
+    }
+}
+ext.wakeEdit={ File tree,String path,Closure edit ->
+    def f=new File(tree,path+'.java')
+    if(f.isFile()){
+        String original=f.getText('UTF-8')
+        String result=edit(original.replace('\r\n','\n'))
+        if(original!=result) f.setText(result,'UTF-8')
+    }
+}
+ext.adaptVillageWake = { File tree,int ver ->
+    // SERVER
+    // NightConfig 3.7.x and 3.8.0/1 can leave a non-daemon watcher after a dedicated
+    // server has fully stopped. Integrated servers share this watcher with the client.
+    if(ver>=12100 && ver<=12111)project.wakeEdit(tree,'platform/ForgeEvents'){s->
+        boolean legacyWatcher=s.contains('import net.minecraftforge.event.server.ServerStoppedEvent;') ||
+            (ver in [12100,12102,12103,12104] && s.contains('import net.neoforged.neoforge.event.server.ServerStoppedEvent;'))
+        if(!legacyWatcher)return s
+        String onStop='for (var cb : ServerLifecycleEvents.SERVER_STOPPED.listeners) cb.accept(event.getServer());'
+        if(s.count(onStop)!=1)throw new GradleException("Missing dedicated shutdown callback in "+ver)
+        s.replace(onStop,onStop+'\n            if (event.getServer().isDedicatedServer()) com.electronwill.nightconfig.core.file.FileWatcher.defaultInstance().stop();')
+    }
+    if(ver>=260300)project.wakeEdit(tree,'client/BelediyeScreen'){s->s.replace('InputConstants.KEY_ENTER','257').replace('InputConstants.KEY_KP_ENTER','335')}
+    if(ver>=260200)project.wakeEdit(tree,'core/Family'){s->s.replace('EntityType.VILLAGER.create(', 'net.minecraft.world.entity.EntityTypes.VILLAGER.create(')}
+    if(ver>=260300)project.wakeEdit(tree,'core/Family'){s->s.replace('BlockPos.withinManhattan(origin,4,3,4)','BlockPos.withinBoxByManhattanDistance(origin,4,3,4)')}
+    if(ver>=12105){
+        project.wakeEdit(tree,'core/VillageJournal'){s->s.replace('n.getCompound(index);','n.getCompoundOrEmpty(index);').replace('n.getCompound(key+"ById");','n.getCompoundOrEmpty(key+"ById");')}
+        project.wakeEdit(tree,'core/Family'){s->s.replace('v.moveTo(x,y,z,0,0);','v.snapTo(x,y,z,0,0);').replace('v.getVillagerData().setType(', 'v.getVillagerData().withType(level.registryAccess(),')}
+    }
+    def neo=projectDir.name.startsWith('neo-') || project.hasProperty('neo')
+    def prop='net.minecraft.core.HolderLookup.Provider lookup'
+    if(ver>=12003) project.wakeEdit(tree,'VillageSign'){s->
+        def props='BlockBehaviour.Properties.ofLegacyCopy(Blocks.SPRUCE_PLANKS)'
+        if(ver>=12102)props+='.setId(net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.BLOCK,Belediye.id("koy_levhasi")))'
+        s=s.replace('super(BlockBehaviour.Properties.copy(Blocks.SPRUCE_PLANKS).noOcclusion()', 'this('+props+'.noOcclusion()')
+         .replace('        registerDefaultState(','''    }
+    private static final com.mojang.serialization.MapCodec<VillageSign> CODEC=simpleCodec(VillageSign::new);
+    @Override public com.mojang.serialization.MapCodec<VillageSign> codec(){return CODEC;}
+    private VillageSign(BlockBehaviour.Properties properties){
+        super(properties);
+        registerDefaultState(''')
+         .replace('public void playerWillDestroy(', 'public BlockState playerWillDestroy(')
+         .replace('super.playerWillDestroy(level,pos,state,player);','return super.playerWillDestroy(level,pos,state,player);')
+        if(ver>=260300)s=s.readLines().findAll{!it.contains('MapCodec<VillageSign>')}.join('\n')+'\n'
+        if(ver>=12102) s=s.replace('>=l.getMaxBuildHeight()', '>l.getMaxY()')
+            .replace('BlockState s,Direction d,BlockState other,LevelAccessor level,BlockPos pos,BlockPos neighbor',
+                'BlockState s,LevelReader level,ScheduledTickAccess access,BlockPos pos,Direction d,BlockPos neighbor,BlockState other,net.minecraft.util.RandomSource random')
+            .replace('super.updateShape(s,d,other,level,pos,neighbor)', 'super.updateShape(s,level,access,pos,d,neighbor,other,random)')
+        s
+    }
+    if(ver>=12005){
+        project.wakeEdit(tree,'core/MerchantSales'){s->
+            s.replace('record Line(String id,int amount,net.minecraft.nbt.CompoundTag tag)','record Line(String id,int amount,net.minecraft.core.component.DataComponentPatch tag)')
+             .replace('stack.getTag()', 'stack.getComponentsPatch()')
+        }
+        project.wakeEdit(tree,'VillageSignEntity'){s->
+            s=s.replace('CompoundTag getUpdateTag()', 'CompoundTag getUpdateTag('+(ver>=260400?prop.replace('HolderLookup','HolderGetter'):prop)+')')
+            if(ver<12106) return s.replace('void load(CompoundTag tag)', 'void loadAdditional(CompoundTag tag,'+prop+')')
+                .replace('super.load(tag);','super.loadAdditional(tag,lookup);')
+                .replace('void saveAdditional(CompoundTag tag)','void saveAdditional(CompoundTag tag,'+prop+')')
+                .replace('super.saveAdditional(tag);','super.saveAdditional(tag,lookup);')
+            s.replace('void load(CompoundTag tag)', 'void loadAdditional(net.minecraft.world.level.storage.ValueInput tag)')
+                .replace('super.load(tag);','super.loadAdditional(tag);')
+                .replace('void saveAdditional(CompoundTag tag)','void saveAdditional(net.minecraft.world.level.storage.ValueOutput tag)')
+                .replace('        fields(tag);','        tag.putString("Settlement",info.name());tag.putInt("Tier",info.tier());tag.putInt("Residents",info.population());')
+        }
+    }
+    if(ver>=12102){
+        project.wakeEdit(tree,'Belediye'){s->s.replace('new BlockItem(SIGN,new Item.Properties())','new BlockItem(SIGN,new Item.Properties().setId(ResourceKey.create(Registries.ITEM,signId)).useBlockDescriptionPrefix())')}
+        project.wakeEdit(tree,'ForgeBootstrap'){s->
+            s=s.replace('new BlockItem(Belediye.SIGN, new Item.Properties())','new BlockItem(Belediye.SIGN, new Item.Properties().setId(net.minecraft.resources.ResourceKey.create(Registries.ITEM,sign)).useBlockDescriptionPrefix())')
+            def desk=s.readLines().find{it.contains('Belediye.DESK_ENTITY = ')}
+            if(desk && desk.contains('new BlockEntityType'))s=s.replace('BlockEntityType.Builder.of(VillageSignEntity::new, Belediye.SIGN).build(null)',desk.split(' = ',2)[1].trim().replace(';','').replace('DeskEntity','VillageSignEntity').replace('DESK','SIGN'))
+            s
+        }
+        project.wakeEdit(tree,'core/VillageService'){s->s.replace('villager.kill();','villager.kill(level);')}
+        project.wakeEdit(tree,'core/Family'){s->s.replace('VILLAGER.create(level);','VILLAGER.create(level,net.minecraft.world.entity.EntitySpawnReason.BREEDING);')}
+    }
+    if(ver>=12105){
+        project.wakeEdit(tree,'core/Family'){s->s.replace('n.putUUID("Grand"+(i++),id)','n.store("Grand"+(i++),net.minecraft.core.UUIDUtil.CODEC,id)')
+            .replace('if(n.hasUUID("Grand"+i))grandparents.add(n.getUUID("Grand"+i))','n.read("Grand"+i,net.minecraft.core.UUIDUtil.CODEC).ifPresent(grandparents::add)')}
+        project.wakeEdit(tree,'core/Inheritance'){s->s.replace('for(var armor:villager.getArmorSlots())','for(var armor:java.util.List.of(villager.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD),villager.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST),villager.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.LEGS),villager.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.FEET)))')}
+        project.wakeEdit(tree,'core/VillageJournal'){s->
+            s.replace('amounts.getLong(id)','amounts.getLongOr(id,0L)').replace('amounts.keySet()','amounts.keySet()')
+             .replace('n.getString(k)','n.getStringOr(k,"")').replace('n.getLong(k)','n.getLongOr(k,0L)')
+        }
+    }
+    if(ver>=12109){
+        project.wakeEdit(tree,'core/VillageJournal'){s->s.replace('getGameProfile().getName()','getGameProfile().name()')}
+        project.wakeEdit(tree,'core/VillageLife'){s->s.replace('isSingleplayerOwner(p.getGameProfile())','isSingleplayerOwner(new net.minecraft.server.players.NameAndId(p.getGameProfile()))')}
+    }
+    if(ver>=12111){
+        project.wakeEdit(tree,'core/ResidentBeds'){s->s.replace('BED_RULE,v.blockPosition()', 'BED_RULE,clicked')
+            .replace('entity.monster.Zombie.class','entity.monster.zombie.Zombie.class')
+            .replace('entity.vehicle.Boat','entity.vehicle.boat.AbstractBoat')}
+        project.wakeEdit(tree,'core/VillageLife'){s->s.replace('p.hasPermissions(2)','p.permissions().hasPermission(net.minecraft.server.permissions.Permissions.COMMANDS_GAMEMASTER)')}
+        project.wakeEdit(tree,'core/VillageDawn'){s->s.replace('level.getTimeOfDay(1.0F)*24000F','level.environmentAttributes().getValue(net.minecraft.world.attribute.EnvironmentAttributes.SUN_ANGLE,net.minecraft.core.BlockPos.ZERO)*24000F/360F')}
+        project.wakeEdit(tree,'work/NightRest'){s->
+            s.replace('import net.minecraft.world.entity.schedule.Schedule;', '')
+             .replaceAll(/(?s)    private static final class SolarSchedule extends Schedule .*?    public static void syncSchedule/, '    public static void syncSchedule')
+             .replaceAll(/(?s)        var schedule=brain.getSchedule\(\);.*?        boolean night=VillageDawn/,'''        if(!VillageDawn.seasonal(level)||!VillageService.isRegistered(level,v)) return;
+        boolean night=VillageDawn''')
+             .replace('brain.setActiveActivityIfPossible(brain.getSchedule().getActivityAt(0));','brain.setActiveActivityIfPossible(Activity.IDLE);')
+        }
+    }
+    if(ver>=260000){
+        ['core/ResidentBeds','work/LaborService'].each{key->project.wakeEdit(tree,key){s->s.replace('.displayClientMessage(','.sendSystemMessage(')}}
+    }
+}

@@ -36,15 +36,18 @@ import tr.belediye.work.LaborService;
 public final class Belediye implements ModInitializer {
     public static final CoinItem COIN = new CoinItem();
     public static final ManagementDesk DESK = new ManagementDesk();
+    public static VillageSign SIGN;
+    public static net.minecraft.world.level.block.entity.BlockEntityType<VillageSignEntity> SIGN_ENTITY;
     public static net.minecraft.world.level.block.entity.BlockEntityType<DeskEntity> DESK_ENTITY;
     public static final TreasuryChest TREASURY = new TreasuryChest();
     public static final ResourceLocation SCREEN = id("screen");
     public static final ResourceLocation ACTION = id("action");
-    private static final Logger LOG = LoggerFactory.getLogger("belediye");
+    private static final Logger LOG = LoggerFactory.getLogger("villagewake");
     private static final Map<UUID, Context> sessions = new HashMap<>();
     private static int treasuryCheckAt=-1;
     private record Context(ResourceKey<Level> level, BlockPos desk, UUID resident, boolean treasury, ResidentConversation conversation) {}
 
+    // Keep serialized IDs stable across the change of loader ID to villagewake.
     public static ResourceLocation id(String name) { return new ResourceLocation("belediye", name); }
 
     @Override
@@ -53,6 +56,8 @@ public final class Belediye implements ModInitializer {
         LaborService.register();
         tr.belediye.work.RestBeds.register();
         net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents.ENTITY_LOAD.register((entity,world)->{
+            if(entity instanceof Villager child && child.isBaby())VillageService.babyLoaded(world,child);
+            if(entity instanceof Villager v)VillageService.appearance(world,v);
             if (entity instanceof Villager villager && !villager.isBaby())
                 ((tr.belediye.core.ResidentOutfit)villager).belediye$setOutfit(VillageService.roleId(world,villager));
         });
@@ -62,11 +67,17 @@ public final class Belediye implements ModInitializer {
         DESK_ENTITY=Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE,deskId,
                 net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder.create(DeskEntity::new,DESK).build());
         var item = Registry.register(BuiltInRegistries.ITEM, deskId, new BlockItem(DESK, new Item.Properties()));
+        var signId=id("koy_levhasi");
+        SIGN=new VillageSign();
+        Registry.register(BuiltInRegistries.BLOCK,signId,SIGN);
+        SIGN_ENTITY=Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE,signId,
+                net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder.create(VillageSignEntity::new,SIGN).build());
+        var sign=Registry.register(BuiltInRegistries.ITEM,signId,new BlockItem(SIGN,new Item.Properties()));
         var chestId=id("belediye_kasasi");
         Registry.register(BuiltInRegistries.BLOCK,chestId,TREASURY);
         var chestItem=Registry.register(BuiltInRegistries.ITEM,chestId,new BlockItem(TREASURY,new Item.Properties()));
         ItemGroupEvents.modifyEntriesEvent(ResourceKey.create(Registries.CREATIVE_MODE_TAB,
-                new ResourceLocation("minecraft", "functional_blocks"))).register(entries -> {entries.accept(item); entries.accept(COIN);});
+                new ResourceLocation("minecraft", "functional_blocks"))).register(entries -> {entries.accept(item); entries.accept(sign); entries.accept(COIN);});
         ServerPlayNetworking.registerGlobalReceiver(ACTION, (server, player, handler, input, sender) -> {
             // Actions contain only short identifiers and the operation name.
             if (input.readableBytes() > 2048) return;
@@ -107,9 +118,36 @@ public final class Belediye implements ModInitializer {
 
     public static void openDesk(ServerPlayer p, BlockPos desk) {
         Treasury.ensureHall(p.serverLevel(),desk);
+        boolean newVisit=VillageService.visitDesk(p,desk);
+        // An older desk has no saved placer. Reserve the naming right at first open, not submit.
+        if(!p.isSpectator() && p.isAlive() && ServerPlayNetworking.canSend(p,SCREEN))
+            VillageService.placed(p,desk);
         closeSession(p);
         sessions.put(p.getUUID(), new Context(p.level().dimension(), desk.immutable(), null,false,null));
-        send(p, VillageService.hallSnapshot(p, desk), "", true);
+        var snapshot=VillageService.hallSnapshot(p,desk);
+        send(p,snapshot,"",true);
+        if(newVisit)shareCensus(p,desk,snapshot);
+    }
+
+    private static void shareCensus(ServerPlayer visitor,BlockPos desk,JsonObject snapshot){
+        // Keep personal balances, the naming dialog and pending commands private to each viewer.
+        var level=visitor.serverLevel();
+        var stats=snapshot.getAsJsonObject("stats");
+        var counts=new JsonObject();
+        for(String key:java.util.List.of("population","villagerCount","unemployed","upgradeReady"))
+            if(stats.has(key))counts.add(key,stats.get(key));
+        var changes=new JsonObject();
+        changes.add("citizensLive",counts);
+        changes.add("managers",snapshot.get("managers"));
+        changes.add("family",snapshot.get("family"));
+        if(snapshot.has("memorial"))changes.add("memorial",snapshot.get("memorial"));
+        if(snapshot.has("historyLimited"))changes.addProperty("historyLimited",true);
+        for(var viewer:level.players()){
+            var ctx=sessions.get(viewer.getUUID());
+            if(viewer!=visitor && ctx!=null && !ctx.treasury && ctx.resident==null && desk.equals(ctx.desk)
+                    && level.dimension().equals(ctx.level) && viewer.distanceToSqr(Vec3.atCenterOf(desk))<=64)
+                send(viewer,changes,"",false);
+        }
     }
 
     public static void shareDiscoveries(ServerPlayer contributor, BlockPos desk, java.util.Set<String> discoveries) {
@@ -154,8 +192,6 @@ public final class Belediye implements ModInitializer {
     }
 
     private static void handle(ServerPlayer p, String payload) {
-        Context ctx = sessions.get(p.getUUID());
-        if (ctx == null || !p.isAlive() || p.isSpectator() || !p.level().dimension().equals(ctx.level)) return;
         JsonObject message;
         try {
             message = JsonParser.parseString(payload).getAsJsonObject();
@@ -164,6 +200,12 @@ public final class Belediye implements ModInitializer {
         }
         String action = field(message, "action"), target = field(message, "target"), value = field(message, "value");
         if (action.isEmpty() || action.length() > 24 || target.length() > 160 || value.length() > 160) return;
+        if(action.equals("settings")){
+            if(ServerPlayNetworking.canSend(p,SCREEN))sendSnapshot(p,VillageService.settings(p,target,value));
+            return;
+        }
+        Context ctx = sessions.get(p.getUUID());
+        if (ctx == null || !p.isAlive() || p.isSpectator() || !p.level().dimension().equals(ctx.level)) return;
         if (action.equals("leaveResident") || action.equals("keepResident")) {
             if (ctx.conversation!=null && ctx.conversation.token.equals(value)) {
                 if (action.equals("leaveResident")) closeSession(p);
@@ -185,6 +227,17 @@ public final class Belediye implements ModInitializer {
             send(p,Treasury.view(p,ctx.desk),result,false);
         } else if (!ctx.treasury && ctx.desk != null && level.getBlockState(ctx.desk).is(DESK)
                 && p.distanceToSqr(Vec3.atCenterOf(ctx.desk)) <= 64) {
+            if(action.equals("nameTown") || VillageService.needsName(p,ctx.desk)){
+                boolean accepted=action.equals("nameTown") && VillageService.nameTown(p,ctx.desk,target,value);
+                var view=VillageService.hallSnapshot(p,ctx.desk);
+                view.addProperty("invalidName",action.equals("nameTown") && !accepted);
+                send(p,view,"",false);
+                return;
+            }
+            if(action.equals("selectBed") && tr.belediye.core.ResidentBeds.select(p,ctx.desk,target)){
+                closeSession(p);
+                return;
+            }
             if(action.equals("openTreasury")) {
                 openTreasury(p,ctx.desk);
                 return;
@@ -212,7 +265,13 @@ public final class Belediye implements ModInitializer {
             String result = action.equals("refresh") ? "" : VillageService.hallAction(p, ctx.desk, action, target, value);
             send(p, VillageService.hallSnapshot(p, ctx.desk), result, false);
         } else if (ctx.resident != null && level.getEntity(ctx.resident) instanceof Villager resident
-                && resident.isAlive() && !resident.isBaby() && p.distanceToSqr(resident) <= 64) {
+                && resident.isAlive() && p.distanceToSqr(resident) <= 64) {
+            if(action.equals("assignBed") && VillageService.isRegistered(level,resident)){
+                closeSession(p);
+                LaborService.beginBed(p,resident);
+                return;
+            }
+            if(resident.isBaby() && !action.equals("residentLive") && !action.equals("refresh"))return;
             if(action.equals("residentLive")) {
                 JsonObject fields=VillageService.liveResidentFields(p,resident);
                 String role=fields.get("roleId").getAsString();
@@ -270,6 +329,9 @@ public final class Belediye implements ModInitializer {
             snapshot.addProperty("message", notice);
             snapshot.addProperty("notice", notice);
         }
+        sendSnapshot(p,snapshot);
+    }
+    private static void sendSnapshot(ServerPlayer p,JsonObject snapshot) {
         String json = snapshot.toString();
         if (json.length() > 262144) {
             LOG.warn("Belediye görünümü paket boyutu sınırını aştı");

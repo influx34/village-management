@@ -24,8 +24,11 @@ abstract class WorkerHandLayerMixin {
             at=@At("HEAD"),cancellable=true)
     private void belediye$heldTool(PoseStack pose,MultiBufferSource buffers,int light,LivingEntity entity,
                                     float walk,float speed,float partial,float age,float yaw,float pitch,CallbackInfo cb) {
-        if (!(entity instanceof Villager v) || !WorkerArms.working(v)
+        if (!(entity instanceof Villager v)
                 || !(((RenderLayer<?,?>)(Object)this).getParentModel() instanceof VillagerModel<?> model)) return;
+        if(tr.belediye.client.FamilyModel.active(v))
+            tr.belediye.client.FamilyModel.draw(v,model,pose,buffers,light,walk,speed,age);
+        if(!WorkerArms.working(v)) return;
         WorkerArms.render(model,v,itemInHandRenderer,WorkerEquipment.displayedTool(v),pose,buffers,light,partial,pitch,walk,speed);
         cb.cancel();
     }

@@ -68,10 +68,10 @@ ext.adaptComponents = { File root ->
         if (name=='MerchantParcel.java') {
             text=text.replaceAll(/(?s)case WRITTEN -> \{.*?case HORN ->/, '''case WRITTEN -> {
                 stack.set(DataComponents.CUSTOM_NAME,VillageText.key("goods.guide"));
-                var title=net.minecraft.server.network.Filterable.passThrough("Village Management");
+                var title=net.minecraft.server.network.Filterable.passThrough("VillageWake");
                 var page=net.minecraft.server.network.Filterable.<Component>passThrough(VillageText.key("goods.guide_text"));
                 stack.set(DataComponents.WRITTEN_BOOK_CONTENT,new net.minecraft.world.item.component.WrittenBookContent(
-                        title,"Village Management",0,java.util.List.of(page),true));
+                        title,"VillageWake",0,java.util.List.of(page),true));
             }
             case HORN ->''')
                 .replaceAll(/(?s)case ROCKET -> .*?case STEW ->/, '''case ROCKET -> stack.set(DataComponents.FIREWORKS,new net.minecraft.world.item.component.Fireworks(1,java.util.List.of()));

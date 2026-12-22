@@ -15,7 +15,7 @@ import net.minecraft.world.InteractionResult;
 public final class BelediyeClient implements ClientModInitializer {
     private static final int JSON_LIMIT = 262144;
     private static final ResourceLocation SCREEN = new ResourceLocation("belediye", "screen");
-    private static final ResourceLocation ACTION = new ResourceLocation("belediye", "action");
+    static final ResourceLocation ACTION = new ResourceLocation("belediye", "action");
     private static final ResourceLocation MARK = new ResourceLocation("belediye", "mark");
     private boolean marking;
     private String conversation="";
@@ -23,6 +23,7 @@ public final class BelediyeClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
+        tr.belediye.mixin.SignRenderAccess.villagewake$register(tr.belediye.Belediye.SIGN_ENTITY,VillageSignRenderer::new);
         DepotChestControls.register();
         ClientPlayNetworking.registerGlobalReceiver(MARK, (client, handler, buffer, sender) -> {
             boolean active = buffer.readBoolean();
@@ -49,6 +50,10 @@ public final class BelediyeClient implements ClientModInitializer {
             JsonObject data = JsonParser.parseString(buffer.readUtf(JSON_LIMIT)).getAsJsonObject();
             client.execute(() -> {
                 if (client.player == null) return;
+                if(data.has("settings")){
+                    if(client.screen instanceof VillageWakeSettings settings)settings.receive(data);
+                    return;
+                }
                 if (data.has("opening") && data.get("opening").getAsBoolean()) {
                     conversation=data.has("conversation")?data.get("conversation").getAsString():"";
                     heartbeat=20;
@@ -56,7 +61,7 @@ public final class BelediyeClient implements ClientModInitializer {
                 } else if (client.screen instanceof OrderQuantityScreen quantities && quantities.accepts(data)) {
                     quantities.update(data);
                 } else if (client.screen instanceof BelediyeScreen current && current.isSameContext(data)) {
-                    if (data.has("interactionEnded")) current.onClose();
+                    if (data.has("interactionEnded")) client.setScreen(null);
                     else current.update(data);
                 }
             });

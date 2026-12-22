@@ -8,7 +8,7 @@ def common = file('../../src/main')
 def metadata = new groovy.json.JsonSlurper().parse(new File(common,'resources/fabric.mod.json'))
 group = 'tr.belediye'
 version = metadata.version
-base.archivesName = "belediye-neoforge-$target"
+base.archivesName = "villagewake-neoforge-$target"
 layout.buildDirectory.set(file("build/$target"))
 apply from: '../economy/quotes.gradle'
 apply from: '../fabric-121/components.gradle'

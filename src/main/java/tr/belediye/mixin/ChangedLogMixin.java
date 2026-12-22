@@ -20,6 +20,9 @@ abstract class ChangedLogMixin {
     @Inject(method="setBlockState",at=@At("RETURN"))
     private void belediye$changed(BlockPos pos,BlockState state,boolean moving,CallbackInfoReturnable<BlockState> ci) {
         BlockState before=ci.getReturnValue();
+        if(before!=null && before.getBlock() instanceof net.minecraft.world.level.block.BedBlock
+                && getLevel() instanceof ServerLevel world && world.getServer().isSameThread())
+            tr.belediye.core.ResidentBeds.changed(world,pos,before,state);
         if(before==null || before.is(state.getBlock()) || !(getLevel() instanceof ServerLevel level)) return;
         if(TreeFamilies.log(level,before)) TreeOrigins.get(level).forget(pos);
         // A moved construction log loses its old position. Treat its piston destination as placed.

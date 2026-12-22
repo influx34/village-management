@@ -1,7 +1,5 @@
 package tr.belediye.work;
 
-import java.util.Comparator;
-import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.WeakHashMap;
@@ -11,27 +9,79 @@ import net.minecraft.core.GlobalPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.memory.WalkTarget;
-import net.minecraft.world.entity.ai.village.poi.PoiManager;
-import net.minecraft.world.entity.ai.village.poi.PoiRecord;
 import net.minecraft.world.entity.ai.village.poi.PoiTypes;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.entity.schedule.Activity;
+import net.minecraft.world.entity.schedule.Schedule;
 import net.minecraft.world.level.block.BedBlock;
-import net.minecraft.world.level.ChunkPos;
+import tr.belediye.core.VillageDawn;
 import tr.belediye.core.VillageService;
 
 public final class NightRest {
-    private static final int RANGE = 260;
-    private static final int LOCAL = 48;
     private record Place(BlockPos bed, BlockPos foot, BlockPos side, boolean waiting, FishingRoute route) {}
-    private record Plan(Place place, long review, BlockPos origin) {}
+    private record Plan(Place place, long review, BlockPos origin,BlockPos target,boolean blocked) {}
     private static final Map<Villager,Plan> plans = new WeakHashMap<>();
 
     private NightRest() {}
+    public static boolean unreachable(ServerLevel level,Villager v){
+        var p=plans.get(v);
+        return p!=null && p.blocked && !v.isSleeping() && eligible(level,v) && level.hasChunkAt(p.target)
+                && p.target.equals(tr.belediye.core.ResidentBeds.assigned(level,v));
+    }
+    public static boolean safeWaitingSpot(ServerLevel level,BlockPos feet){
+        return FishingSite.safeBank(level,feet);
+    }
+    public static BlockPos walkToDesk(ServerLevel level,Villager v,java.util.Set<BlockPos> goals){
+        var path=FishingRoute.walk(level,v,goals,v.blockPosition(),null,null,null);
+        if(path==null)return null;
+        for(int i=0;i<path.getNodeCount();i++)if(!level.hasChunkAt(path.getNodePos(i)))return null;
+        return v.getNavigation().moveTo(path,.62D)?path.getTarget():null;
+    }
 
     public static boolean manages(Villager v) {
-        return plans.containsKey(v) || v.isSleeping() && v.level() instanceof ServerLevel level
-                && VillageService.isRegistered(level,v);
+        return v.level() instanceof ServerLevel level
+                && VillageService.isRegistered(level,v) && !tr.belediye.core.ResidentBeds.sheltered(level,v);
+    }
+
+    // Don't edit the global vanilla schedules. The brain may read its schedule
+    // again mid-tick, including after panic or a refresh when the child grows up.
+    private static final class SolarSchedule extends Schedule {
+        final Schedule source;
+        final ServerLevel level;
+        SolarSchedule(Schedule source,ServerLevel level) {this.source=source;this.level=level;}
+        @Override public Activity getActivityAt(int ignored) {
+            // Vanilla's first daytime entry starts at 10. Its preceding entry is REST.
+            return source.getActivityAt(Math.max(10,VillageDawn.clock(level)));
+        }
+    }
+
+    public static void syncSchedule(ServerLevel level,Villager v) {
+        var brain=v.getBrain();
+        var schedule=brain.getSchedule();
+        boolean seasonal=VillageDawn.seasonal(level) && VillageService.isRegistered(level,v);
+        if(schedule instanceof SolarSchedule solar && (!seasonal || solar.level!=level)) {
+            schedule=solar.source;
+            brain.setSchedule(schedule);
+        }
+        if(!seasonal) return;
+        if(schedule==Schedule.VILLAGER_DEFAULT || schedule==Schedule.VILLAGER_BABY)
+            brain.setSchedule(new SolarSchedule(schedule,level));
+        else if(!(schedule instanceof SolarSchedule)) return;
+        boolean night=VillageDawn.restTime(level,0);
+        if(!night) {
+            if(v.isSleeping()) v.stopSleeping();
+            if(brain.isActive(Activity.REST)) {
+                var plan=plans.remove(v);
+                if(plan!=null) {
+                    brain.eraseMemory(MemoryModuleType.WALK_TARGET);
+                    v.getNavigation().stop();
+                }
+                brain.setActiveActivityIfPossible(brain.getSchedule().getActivityAt(0));
+            }
+        } else if((brain.isActive(Activity.IDLE) || brain.isActive(Activity.WORK)
+                || brain.isActive(Activity.MEET) || brain.isActive(Activity.PLAY)) && eligible(level,v)) {
+            brain.setActiveActivityIfPossible(Activity.REST);
+        }
     }
 
     // REST can issue another walk target after we put a resident to sleep, particularly
@@ -59,10 +109,9 @@ public final class NightRest {
     }
 
     private static boolean eligible(ServerLevel level,Villager v) {
-        long time = Math.floorMod(level.getDayTime(),24000L);
         var brain = v.getBrain();
-        return time >= 12000 && time < 23500 && level.dimensionType().bedWorks()
-                && !v.isBaby() && v.isAlive() && !v.isPassenger() && !v.isTrading()
+        return VillageDawn.restTime(level,0) && level.dimensionType().bedWorks()
+                && v.isAlive() && !v.isPassenger() && !v.isTrading()
                 && !brain.isActive(Activity.PANIC) && !brain.isActive(Activity.HIDE)
                 && !brain.isActive(Activity.RAID) && !brain.hasMemoryValue(MemoryModuleType.NEAREST_HOSTILE);
     }
@@ -112,63 +161,42 @@ public final class NightRest {
         return route==null ? null : new Place(head,foot,route.destination(),waiting,route);
     }
 
-    private static Place choose(ServerLevel level,Villager v,BlockPos stalled) {
-        var nearby = choose(level,v,0,LOCAL,null,stalled);
-        if (nearby!=null && !nearby.waiting) return nearby;
-        var far=choose(level,v,LOCAL,RANGE,nearby,stalled);
-        if(stalled!=null && (far==null || far.waiting) && bed(level,stalled) && !busy(level,v,stalled)) {
-            var retry=approach(level,v,stalled,false);
-            if(retry!=null) return retry;
+    // Farm residents keep their normal local sleep cycle. A brief break in
+    // line of sight can be shorter than the vanilla POI acquisition cooldown.
+    private static BlockPos shelterPillow(ServerLevel level,Villager v){
+        var feet=v.blockPosition();
+        BlockPos best=null;
+        for(var p:BlockPos.betweenClosed(feet.offset(-2,0,-2),feet.offset(2,0,2))){
+            if(!level.hasChunkAt(p) || !bed(level,p) || busy(level,v,p)
+                    || !tr.belediye.core.ResidentBeds.maySleep(level,v,p)
+                    || !beside(level,feet,p,RestBeds.foot(level,p)))continue;
+            if(best==null || p.distSqr(feet)<best.distSqr(feet))best=p.immutable();
         }
-        return far;
+        return best;
     }
-
-    private static Place choose(ServerLevel level,Villager v,int inner,int outer,Place waiting,BlockPos stalled) {
-        var origin=v.blockPosition();
-        var beds=new ArrayList<BlockPos>();
-        for (int x=(origin.getX()-outer)>>4;x<=(origin.getX()+outer)>>4;x++) {
-            for (int z=(origin.getZ()-outer)>>4;z<=(origin.getZ()+outer)>>4;z++) {
-                if (!level.getChunkSource().hasChunk(x,z)) continue;
-                level.getPoiManager().getInChunk(t->t.is(PoiTypes.HOME),new ChunkPos(x,z),PoiManager.Occupancy.ANY)
-                        .map(PoiRecord::getPos).filter(pos->{
-                            double d=origin.distSqr(pos);
-                            return d<=outer*outer && (inner==0 || d>inner*inner) && !pos.equals(stalled) && bed(level,pos);
-                        }).forEach(beds::add);
-            }
-        }
-        beds.sort(Comparator.comparingDouble(origin::distSqr));
-        for (var pos : beds) {
-            boolean busy = busy(level,v,pos);
-            if (busy && waiting!=null) continue;
-            var place=approach(level,v,pos,busy);
-            if (place==null) continue;
-            if (!busy) return place;
-            waiting=place;
-        }
-        return waiting;
-    }
-
     public static boolean tick(ServerLevel level,Villager v) {
         if (v.isSleeping() || !eligible(level,v)) {plans.remove(v);return false;}
         if (!VillageService.isRegistered(level,v)) {plans.remove(v);return false;}
         var shift=WorkData.get(level.getServer()).shifts.get(v.getUUID());
-        if (shift!=null && shift.unloading && !"blocked".equals(shift.activity)) {plans.remove(v);return false;}
+        if (shift!=null && shift.unloading && !"blocked".equals(shift.activity)
+                && !VillageService.onMaternityLeave(level,v)) {plans.remove(v);return false;}
         if(v.isInWater() && (v.tickCount%20==0 ? CustomerAccess.seekDryGround(level,v) : CustomerAccess.returningToShore(v))) {
             plans.remove(v);
             return true;
         }
+        var own=tr.belediye.core.ResidentBeds.assigned(level,v);
+        if(own==null && tr.belediye.core.ResidentBeds.sheltered(level,v))own=shelterPillow(level,v);
+        if(own==null){plans.remove(v);return false;}
         var plan=plans.get(v);
-        boolean choosing=plan==null || level.getGameTime()>=plan.review || plan.place!=null &&
-                (!bed(level,plan.place.bed) || !plan.place.foot.equals(RestBeds.foot(level,plan.place.bed))
+        boolean choosing=plan==null || !own.equals(plan.target) || level.getGameTime()>=plan.review || plan.place!=null &&
+                (!own.equals(plan.place.bed) || !bed(level,plan.place.bed) || !plan.place.foot.equals(RestBeds.foot(level,plan.place.bed))
                         || plan.place.waiting!=busy(level,v,plan.place.bed));
         if (choosing) {
-            // A path can look valid before a door closes or a corridor fills up.
-            // Give another bed a turn if we are still at the same spot after five seconds.
-            BlockPos stalled=plan!=null && plan.place!=null && !plan.place.waiting
-                    && level.getGameTime()>=plan.review && v.blockPosition().equals(plan.origin)
-                    && !beside(level,v.blockPosition(),plan.place.bed,plan.place.foot) ? plan.place.bed : null;
-            var place=choose(level,v,stalled);
-            plan=new Plan(place,level.getGameTime()+(place==null || place.waiting?40:100),v.blockPosition());
+            var place=level.hasChunkAt(own) && bed(level,own)?approach(level,v,own,busy(level,v,own)):null;
+            boolean stalled=place!=null && !place.waiting && plan!=null && plan.target.equals(own)
+                    && plan.place!=null && !plan.place.waiting && level.getGameTime()>=plan.review
+                    && plan.origin.equals(v.blockPosition()) && !beside(level,v.blockPosition(),place.bed,place.foot);
+            plan=new Plan(place,level.getGameTime()+(place==null || place.waiting?40:100),v.blockPosition(),own,place==null || stalled);
             plans.put(v,plan);
         }
         var place=plan.place;

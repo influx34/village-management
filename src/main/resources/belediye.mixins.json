@@ -6,6 +6,7 @@
   "mixins": [
     "VillagerMixin",
     "BedUseMixin",
+    "PlayerBedMixin",
     "BedClaimMixin",
     "ResidentConversationMixin",
     "MunicipalAccessMixin",
@@ -33,7 +34,9 @@
     "CoinQuickMoveMixin"
   ],
   "client": [
+    "SignRenderAccess",
     "JadeVillagerProfessionMixin",
+    "JadeGrowthMixin",
     "WorkerArmsModelMixin",
     "WorkerHandLayerMixin",
     "VillagerOutfitLayerMixin",

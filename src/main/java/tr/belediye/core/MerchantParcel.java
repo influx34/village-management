@@ -63,9 +63,9 @@ public final class MerchantParcel {
             case MAP -> stack = villageMap(server, resident);
             case WRITTEN -> {
                 var tag = stack.getOrCreateTag();
-                tag.putString("title","Village Management");
+                tag.putString("title","VillageWake");
                 stack.setHoverName(VillageText.key("goods.guide"));
-                tag.putString("author","Village Management");
+                tag.putString("author","VillageWake");
                 var pages = new ListTag();
                 var page = VillageText.key("goods.guide_text");
                 pages.add(StringTag.valueOf(Component.Serializer.toJson(page)));

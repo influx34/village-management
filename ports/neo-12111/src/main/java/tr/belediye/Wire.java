@@ -40,7 +40,7 @@ public record Wire(CustomPacketPayload.Type<Wire> type, byte[] data) implements 
         return StreamCodec.of((buf,msg) -> buf.writeBytes(msg.data), buf -> read(type, buf, max));
     }
     private static Wire read(Type<Wire> type, FriendlyByteBuf buf, int max) {
-        if (buf.readableBytes() > max) throw new DecoderException("Oversized Village Management payload");
+        if (buf.readableBytes() > max) throw new DecoderException("Oversized VillageWake payload");
         byte[] data = new byte[buf.readableBytes()];
         buf.readBytes(data);
         return new Wire(type, data);

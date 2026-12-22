@@ -27,6 +27,7 @@ abstract class WorkerArmsModelMixin {
 
     @Inject(method="setupAnim",at=@At("TAIL"))
     private void belediye$foldedArms(Entity entity,float walk,float speed,float age,float yaw,float pitch,CallbackInfo cb) {
+        root.visible=!(entity instanceof net.minecraft.world.entity.npc.Villager v && tr.belediye.client.FamilyModel.active(v));
         if (!WorkerArms.working(entity) || !root.hasChild("arms")) return;
         ModelPart folded=root.getChild("arms");
         if (folded.visible) {

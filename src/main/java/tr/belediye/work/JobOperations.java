@@ -42,7 +42,7 @@ public final class JobOperations {
                 var entry = iterator.next();
                 Villager v = entry.getKey();
                 if (v.level() != level) continue;
-                if (tr.belediye.ResidentConversation.paused(v)) continue;
+                if (tr.belediye.ResidentConversation.paused(v) || tr.belediye.core.ResidentBeds.missing(level,v)) continue;
                 Pose pose = entry.getValue();
                 long now=level.getGameTime();
                 if(pose.mining && !MiningFooting.ready(level,v,pose.target)) {
@@ -357,10 +357,10 @@ public final class JobOperations {
             result = new WorkResult(caught,"Balık tutuldu.",!caught.isEmpty());
             experience=1+v.getRandom().nextInt(6);
         } else return empty("Kaynak değişti; yeni bir nokta arıyorum.");
-        if (result.worked()) {
-            if(!tool.isEmpty()) WorkerEquipment.wear(level,v,tool);
-            if (experience>0 && EnchantmentHelper.getItemEnchantmentLevel(Enchantments.MENDING,tool)>0)
-                tool.setDamageValue(Math.max(0,tool.getDamageValue()-2*experience));
+        if (result.worked() && !tool.isEmpty()) {
+            int mend=experience>0 && EnchantmentHelper.getItemEnchantmentLevel(Enchantments.MENDING,tool)>0
+                    ? 2*experience : 0;
+            WorkerEquipment.wear(level,v,tool,mend);
         }
         return result;
     }

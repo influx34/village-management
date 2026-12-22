@@ -11,6 +11,11 @@ import tr.belediye.core.VillageService;
 
 /** A snapshot never starts a job or loads an entity's chunk. */
 public record WorkStatus(String state,String description,String currentGoal,String waitReason) {
+    public static final WorkStatus MATERNITY=waiting("maternity","Doğuma kadar dinlenmek","Doğum izninde");
+    public static final WorkStatus NO_BED=waiting("blocked","Belediye masasında beklemek","Köylüye yatak ata.");
+    public static final WorkStatus BED_ROUTE=waiting("blocked","Atanmış yatağa gitmek","Yatağa ulaşılamıyor. Yolu aç veya yatağı değiştir.");
+    public static final WorkStatus SHELTER=waiting("blocked","Golem düzeneğinde kalmak","Korunan bölme. Yatak ataması bekliyor.");
+    public static final WorkStatus DESK_ROUTE=waiting("blocked","Belediye masasına gitmek","Masaya yol yok. Köylüye yatak ata veya yolu aç.");
     static final String NEEDS_DEPOT = "Köylüye sandık ata.";
     public boolean attention() {return state.equals("blocked") || state.equals("ready");}
     public static WorkStatus active(String state,String goal) {return new WorkStatus(state,goal,goal,"");}
@@ -40,17 +45,21 @@ public record WorkStatus(String state,String description,String currentGoal,Stri
     }
 
     static WorkStatus forWorker(ServerLevel level,Villager v,String role,List<BlockPos> depots) {
+        if(VillageService.onMaternityLeave(level,v))return MATERNITY;
+        if(tr.belediye.core.ResidentBeds.missing(level,v))return NO_BED;
+        if(NightRest.unreachable(level,v))return BED_ROUTE;
         WorkStatus interruption=interruption(v);
         if(interruption!=null) return interruption;
         if(!VillageService.isRegistered(level,v))
             return waiting("blocked","Belediyeye kaydolmak","Çalışmaya başlayabilmesi için bir belediyeye kaydolmalı.");
         var s=WorkData.get(level.getServer()).shifts.get(v.getUUID());
         String equipment=WorkerEquipment.blocked(level,v);
-        if(!equipment.isEmpty()) return waiting("blocked","Çalışma ekipmanını hazır etmek",equipment);
+        if(!equipment.isEmpty()) return waiting("blocked",WorkerEquipment.lacksRepairFunds(level,v)
+                ? "Onarım için belediye kasasında 1.800 madeni para gerekiyor." : "Çalışma ekipmanını hazır etmek",equipment);
         if(s==null || depots.isEmpty())
             return waiting("blocked","Ürünleri için bir sandık edinmek","Ürünlerini bırakabilmesi için bir sandık ata.");
         boolean evening=LaborService.evening(level,v,depots);
-        boolean daylight=!evening && !level.isNight();
+        boolean daylight=!evening && !tr.belediye.core.VillageDawn.night(level);
         boolean fresh=s.statusTick>=0 && level.getGameTime()-s.statusTick<=100;
         boolean planting=daylight && !s.paused && s.tendingSaplings && fresh && role.equals("lumberjack");
         boolean delivering=!planting && (s.unloading || role.equals(s.role)

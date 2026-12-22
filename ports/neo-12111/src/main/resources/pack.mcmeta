@@ -1,1 +1,1 @@
-{"pack":{"pack_format":${packMajor},"supported_formats":[${packMajor},81],"min_format":[${packMajor},0],"max_format":[${dataMajor},1],"description":"Village Management"}}
+{"pack":{"pack_format":${packMajor},"supported_formats":[${packMajor},81],"min_format":[${packMajor},0],"max_format":[${dataMajor},1],"description":"VillageWake"}}

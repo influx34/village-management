@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
+import tr.belediye.core.ResidentBeds;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
@@ -30,6 +31,7 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import tr.belediye.Belediye;
 import tr.belediye.core.VillageService;
+import tr.belediye.core.VillageDawn;
 import tr.belediye.core.WorkerEquipment;
 import tr.belediye.core.VillageEconomy;
 import tr.belediye.work.WorkData.Shift;
@@ -39,7 +41,9 @@ public final class LaborService {
     private static final int SHIFT_SECONDS = 600;
     private static final int FOREST_WIDTH = 96;
     private static final int FOREST_HEIGHT = 40;
-    private record Selection(UUID worker, String dimension, String role, BlockPos first) {}
+    private record Selection(UUID worker, String dimension, String role, BlockPos first,ResidentBeds.Address previous,String name) {
+        Selection(UUID worker,String dimension,String role,BlockPos first){this(worker,dimension,role,first,null,"");}
+    }
     private static final Map<UUID,Selection> marks = new HashMap<>();
     private LaborService() {}
 
@@ -48,13 +52,25 @@ public final class LaborService {
         FieldBeds.register();
         MineProducts.register();
         UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
-            if (!(player instanceof ServerPlayer sp) || hand != InteractionHand.MAIN_HAND
-                    || !marks.containsKey(sp.getUUID())) return InteractionResult.PASS;
-            select(sp,hit.getBlockPos());
-            return InteractionResult.SUCCESS;
+            if (!(player instanceof ServerPlayer sp))return InteractionResult.PASS;
+            if(hand==InteractionHand.MAIN_HAND && marks.containsKey(sp.getUUID())){
+                select(sp,hit.getBlockPos());
+                return InteractionResult.SUCCESS;
+            }
+            return ResidentBeds.blocked(sp,hit.getBlockPos())?InteractionResult.FAIL:InteractionResult.PASS;
         });
     }
     public static void disconnect(UUID player) { marks.remove(player); }
+    public static void beginBed(ServerPlayer p,Villager v){
+        beginBed(p,v.getUUID(),v.getName().getString());
+    }
+    public static void beginBed(ServerPlayer p,java.util.UUID id,String name){
+        var level=p.serverLevel();
+        marks.put(p.getUUID(),new Selection(id,dim(level),"bed",null,
+                ResidentBeds.address(level,id),name));
+        marking(p,true);
+        p.sendSystemMessage(VillageText.key("bed.prompt",name));
+    }
     private static void marking(ServerPlayer p, boolean enabled) {
         var buf = PacketByteBufs.create(); buf.writeBoolean(enabled);
         ServerPlayNetworking.send(p,Belediye.id("mark"),buf);
@@ -65,6 +81,17 @@ public final class LaborService {
     private static void select(ServerPlayer p, BlockPos clicked) {
         Selection mark = marks.get(p.getUUID());
         ServerLevel level = p.serverLevel();
+        if("bed".equals(mark.role)){
+            boolean cancel=p.isShiftKeyDown() || !mark.dimension.equals(dim(level)) || p.isSpectator();
+            if(!cancel && !(level.getBlockState(clicked).getBlock() instanceof net.minecraft.world.level.block.BedBlock)){
+                p.displayClientMessage(VillageText.key("bed.prompt",mark.name),true);
+                return;
+            }
+            marks.remove(p.getUUID());marking(p,false);
+            var result=cancel?"bed.cancel":ResidentBeds.choose(p,mark.worker,mark.previous,clicked);
+            p.sendSystemMessage(VillageText.key(result,mark.name));
+            return;
+        }
         if (p.isShiftKeyDown() || !mark.dimension.equals(dim(level)) || p.isSpectator()
                 || !(level.getEntity(mark.worker) instanceof Villager v) || !v.isAlive()
                 || !mark.role.equals(VillageService.roleId(level,v))) {
@@ -146,6 +173,49 @@ public final class LaborService {
         s.saplingTarget=null;s.nextSaplingSearch=0;
         s.role=role; s.dimension=dim(level); resetTarget(s); s.rethink(); data.setDirty();
     }
+    public static boolean hasShift(net.minecraft.server.MinecraftServer server,UUID id) {
+        var shift=WorkData.get(server).shifts.get(id);
+        return shift!=null && shift.remaining>0;
+    }
+    public static boolean activeForRepair(ServerLevel level,Villager worker,String role) {
+        var s=WorkData.get(level.getServer()).shifts.get(worker.getUUID());
+        return s!=null && !s.paused && s.remaining>0 && s.role.equals(role) && s.dimension.equals(dim(level));
+    }
+    public static void beginMaternityLeave(net.minecraft.server.MinecraftServer server,UUID id) {
+        suspendWork(server,id);
+    }
+    public static void suspendWork(net.minecraft.server.MinecraftServer server,UUID id) {
+        // Only cancel work in progress. Paid time, manual pause, tools, cargo and plans survive.
+        var s=WorkData.get(server).shifts.get(id);
+        if(s!=null) {
+            resetTarget(s);
+            s.rethink();
+            s.tendingUntil=-1;
+            s.tendingSaplings=false;
+            s.saplingTarget=null;
+            s.deliveryTarget=null;
+            s.deliveryTrail.clear();
+            s.deliverySeconds=0;
+        }
+        for(var level:server.getAllLevels())if(level.getEntity(id) instanceof Villager v) {
+            JobOperations.clearWorkTool(v);
+            JobOperations.releaseFocus(v);
+        }
+    }
+    public static void retire(net.minecraft.server.MinecraftServer server,UUID id) {
+        professionChanged(server,id);
+        var shift=WorkData.get(server).shifts.get(id);
+        if(shift!=null)shift.remaining=0;
+    }
+    /** Inventory overflow is kept in the shift record. Never read assigned chests or held display tools. */
+    public static java.util.List<ItemStack> carriedAtDeath(net.minecraft.server.MinecraftServer server,UUID id) {
+        var shift=WorkData.get(server).shifts.get(id);
+        if(shift==null)return java.util.List.of();
+        var carried=new java.util.ArrayList<>(shift.cargo);
+        carried.add(shift.stepStock);
+        carried.addAll(shift.extraStepStock);
+        return carried;
+    }
     public static void professionChanged(net.minecraft.server.MinecraftServer server, UUID id) {
         WorkData data=WorkData.get(server);
         Shift shift=data.shifts.get(id);
@@ -173,6 +243,10 @@ public final class LaborService {
         ServerLevel level=p.serverLevel();
         String role=VillageService.roleId(level,v);
         if (!WORKERS.contains(role) || !VillageService.isRegistered(level,v)) return "Önce belediyeye kayıtlı bir işçi seç.";
+        if((action.equals("workPay")||action.equals("workResume")) && VillageService.onMaternityLeave(level,v))
+            return WorkStatus.MATERNITY.description();
+        if((action.equals("workPay")||action.equals("workResume")) && tr.belediye.core.ResidentBeds.missing(level,v))
+            return WorkStatus.NO_BED.description();
         if (action.equals("workChest")) return PersonalDepots.begin(p,v);
         if (action.equals("workMark")) {
             if (role.equals("fisherman")) return "Balıkçı "+FishingSite.FISHING_RANGE+" blok içinde ilk sandığını merkez alır ve okyanus kıyısına öncelik verir.";
@@ -244,13 +318,14 @@ public final class LaborService {
         }
         if (action.equals("workPay") || action.equals("workResume")) {
             if (role.equals("shepherd") && s.species.isEmpty()) return "Önce bakılacak hayvan türünü seç.";
-            String blocked=tr.belediye.core.WorkerEquipment.blocked(level,v);
+            String blocked=WorkerEquipment.shiftBlocker(level,v);
             if (!blocked.isEmpty()) return blocked;
         }
         if ("workPay".equals(action)) {
             if (s.remaining > Integer.MAX_VALUE-SHIFT_SECONDS) return "Yeterli vardiya kredisi var.";
-            if (!VillageService.pay(p,Items.GOLD_INGOT,1)) return "Bir vardiyanın maaşı 1800 madeni para.";
-            VillageEconomy.earn(level,v,Items.GOLD_INGOT,1);
+            int wage=VillageService.wage(level,v);
+            if (!VillageService.pay(p,tr.belediye.Belediye.COIN,wage)) return "Bir vardiyanın maaşı "+wage+" madeni para.";
+            VillageEconomy.earn(level,v,tr.belediye.Belediye.COIN,wage);
             if (role.equals("fisherman") && s.target==null && (s.remaining==0 || s.paused)) FishingSite.startSurvey(level,v);
             s.remaining+=SHIFT_SECONDS; s.paused=false; s.retry=0; s.activity="working"; s.status="Vardiya başladı.";
         } else if ("workStop".equals(action)) {
@@ -266,6 +341,7 @@ public final class LaborService {
             if (role.equals("fisherman") && s.target==null && s.paused) FishingSite.startSurvey(level,v);
             s.paused=false; s.activity="working"; s.status="Vardiya devam ediyor.";
         } else return "Bilinmeyen çalışma işlemi.";
+        if(!s.paused) WorkerEquipment.shiftStarted(level,v);
         s.rethink();data.setDirty(); return s.status;
     }
     public static void appendView(ServerPlayer p, Villager v, JsonObject view) {
@@ -310,6 +386,7 @@ public final class LaborService {
         boolean auto=role.equals("fisherman");
         boolean marked=WorkStatus.hasArea(p.serverLevel(),s,role);
         JsonObject work=new JsonObject();
+        work.addProperty("wage",VillageService.wage(p.serverLevel(),v));
         work.addProperty("marked",marked);
         work.addProperty("chest",!locations.isEmpty());
         work.addProperty("autoArea",auto);
@@ -318,7 +395,10 @@ public final class LaborService {
             work.addProperty("replant",s!=null && s.replant);
             work.addProperty("maySetReplant",s!=null?mayChooseSpecies(p,s):!p.isSpectator());
         }
-        work.addProperty("remaining",s==null?0:s.remaining); work.addProperty("active",s!=null && !s.paused && s.remaining>0);
+        boolean leave=VillageService.onMaternityLeave(p.serverLevel(),v);
+        work.addProperty("maternityLeave",leave);
+        work.addProperty("remaining",s==null?0:s.remaining); work.addProperty("active",!leave
+                && !ResidentBeds.missing(p.serverLevel(),v) && s!=null && !s.paused && s.remaining>0);
         work.addProperty("paused",s!=null && s.paused); work.addProperty("registered",VillageService.isRegistered(p.serverLevel(),v));
         work.addProperty("status",WorkStatus.forWorker(p.serverLevel(),v,role,locations).description());
         work.addProperty("area",auto?FishingSite.FISHING_RANGE+" blok · sandık merkezli kıyı":marked?coord(s.lo)+" → "+coord(s.hi):"");
@@ -367,10 +447,11 @@ public final class LaborService {
     }
     public static boolean hasFreeTime(ServerLevel level,Villager v) {
         Shift s=WorkData.get(level.getServer()).shifts.get(v.getUUID());
-        return s==null || !s.unloading && (s.paused || s.remaining<=0 || "blocked".equals(s.activity));
+        return s==null || VillageService.onMaternityLeave(level,v) || !s.unloading && (s.paused || s.remaining<=0 || "blocked".equals(s.activity));
     }
     public static void tickVillager(Villager v) {
         if (!(v.level() instanceof ServerLevel level) || v.isBaby() || !v.isAlive()) return;
+        if(tr.belediye.core.ResidentBeds.missing(level,v))return;
         WorkData data=WorkData.get(level.getServer()); Shift s=data.shifts.get(v.getUUID());
         if (s==null) return;
         // Wake once after a successful action or on reaching a new waypoint. Keep idle
@@ -379,7 +460,8 @@ public final class LaborService {
                 && (s.target==null || s.finishTick!=0 || s.retry>0 || s.paused || s.unloading
                     || s.workTrail.contains(v.blockPosition()) || !JobOperations.reachedWorkStep(v))) return;
         s.continueWork=false;
-        if (!s.dimension.equals(dim(level)) || !VillageService.isRegistered(level,v)) return;
+        if (!s.dimension.equals(dim(level)) || !VillageService.isRegistered(level,v)
+                || VillageService.onMaternityLeave(level,v)) return;
         // Old saves kept each harvest separately. Move it into the same real pockets as new output.
         for (int i=0; i<s.cargo.size();) {
             ItemStack rest=v.getInventory().addItem(s.cargo.get(i));
@@ -395,7 +477,6 @@ public final class LaborService {
         if (!tr.belediye.core.WorkerEquipment.blocked(level,v).isEmpty()) {JobOperations.clearWorkTool(v);s.rethink();return;}
         if (!s.role.equals(role) && !s.unloading) return;
         var depots=PersonalDepots.positions(level,v);
-        long time=Math.floorMod(level.getDayTime(),24000L);
         if (depots.isEmpty()) {JobOperations.clearWorkTool(v);s.activity="blocked";s.status=WorkStatus.NEEDS_DEPOT;return;}
         if (WorkStatus.NEEDS_DEPOT.equals(s.status)) {
             var current=WorkStatus.forWorker(level,v,role,depots);
@@ -404,7 +485,7 @@ public final class LaborService {
             data.setDirty();
         }
         boolean evening=evening(level,v,depots);
-        if (!evening && !level.isNight() && !s.paused && role.equals("lumberjack") && s.role.equals(role) && s.lo!=null && tendSaplings(level,v,s,time)) {
+        if (!evening && !VillageDawn.night(level) && !s.paused && role.equals("lumberjack") && s.role.equals(role) && s.lo!=null && tendSaplings(level,v,s)) {
             s.statusTick=level.getGameTime();s.evaluatedDelivery=false;
             return;
         }
@@ -421,7 +502,7 @@ public final class LaborService {
         }
         if (s.unloading) {s.unloading=false;data.setDirty();}
         if (s.paused || !s.role.equals(role)) return;
-        if (evening || level.isNight()) {
+        if (evening || VillageDawn.night(level)) {
             JobOperations.clearWorkTool(v);
             if(s.target!=null || s.finishTick!=0) {resetTarget(s);JobOperations.releaseFocus(v);}
             s.saplingTarget=null;
@@ -535,7 +616,7 @@ public final class LaborService {
             return;
         }
         v.getLookControl().setLookAt(Vec3.atCenterOf(s.target));
-        if (s.finishTick==0) s.finishTick=v.tickCount+JobOperations.workTicks(level,role,s.target,v);
+        if (s.finishTick==0) s.finishTick=v.tickCount+VillageService.workDuration(level,v,JobOperations.workTicks(level,role,s.target,v));
         JobOperations.startWork(level,role,s.target,v,Math.max(0,s.finishTick-v.tickCount));
         s.status="Çalışıyor.";
         if (v.tickCount<s.finishTick) return;
@@ -546,6 +627,7 @@ public final class LaborService {
         if (result.worked()) {
             if (minedState!=null) Quarry.mined(v,workedAt);
             for (ItemStack drop:result.drops()) {
+                VillageService.produced(level,v,drop);
                 ItemStack rest=v.getInventory().addItem(drop);
                 if (!rest.isEmpty()) s.cargo.add(rest);
             }
@@ -559,7 +641,7 @@ public final class LaborService {
     }
 
     public static int cropGrowthBonus(ServerLevel level,BlockPos crop) {
-        if (level.isNight()) return 0;
+        if (VillageDawn.night(level)) return 0;
         int best=0;
         for (var entry:WorkData.get(level.getServer()).shifts.entrySet()) {
             Shift s=entry.getValue();
@@ -567,6 +649,7 @@ public final class LaborService {
                     !s.role.equals("farmer") || !s.dimension.equals(dim(level)) ||
                     !FarmPlot.tends(s,crop)) continue;
             if(level.getEntity(entry.getKey()) instanceof Villager v && v.isAlive() && !v.isSleeping()
+                    && !VillageService.onMaternityLeave(level,v)
                     && !v.getBrain().isActive(Activity.PANIC) && !v.getBrain().isActive(Activity.HIDE)
                     && !v.getBrain().isActive(Activity.RAID) && !v.getBrain().hasMemoryValue(MemoryModuleType.NEAREST_HOSTILE)
                     && tr.belediye.core.WorkerEquipment.blocked(level,v).isEmpty())
@@ -583,10 +666,9 @@ public final class LaborService {
         return !s.cargo.isEmpty() || (role.equals("lumberjack")?hasTimberCargo(v.getInventory()):!v.getInventory().isEmpty());
     }
     static boolean evening(ServerLevel level,Villager v,java.util.List<BlockPos> depots) {
-        long time=Math.floorMod(level.getDayTime(),24000L);
         double closest=depots.stream().mapToDouble(pos->pos.distSqr(v.blockPosition())).min().orElse(0);
-        long dusk=12000-Math.min(3000,Math.max(300,(long)Math.sqrt(closest)*8));
-        return level.dimensionType().hasSkyLight() && time>=dusk && time<23500;
+        int advance=Math.min(3000,Math.max(300,(int)Math.sqrt(closest)*8));
+        return level.dimensionType().hasSkyLight() && VillageDawn.restTime(level,advance);
     }
     private static boolean hasTimberCargo(Container bag) {
         for(int i=0;i<bag.getContainerSize();i++)
@@ -594,11 +676,11 @@ public final class LaborService {
         return false;
     }
     /** Finish planting the existing harvest before unloading or starting another cut. */
-    private static boolean tendSaplings(ServerLevel level,Villager v,Shift s,long dayTime) {
+    private static boolean tendSaplings(ServerLevel level,Villager v,Shift s) {
         boolean carrying=hasSaplings(v.getInventory());
         s.tendingSaplings=false;
         if (!s.replant && !carrying && s.remaining<=0) return false;
-        if (level.dimensionType().hasSkyLight() && dayTime>=12000 && dayTime<23500) {
+        if (level.dimensionType().hasSkyLight() && VillageDawn.restTime(level,0)) {
             s.saplingTarget=null;
             if (carrying) {
                 s.activity="resting";s.status="Fidanları sabah dikmek üzere dinleniyor.";s.tendingSaplings=true;
@@ -759,6 +841,8 @@ public final class LaborService {
     }
 
     private static boolean goHome(ServerLevel level,Villager v,String role) {
+        // The delivery buffer is for depositing cargo, not a signal to walk to bed early.
+        if (VillageDawn.seasonal(level) && !VillageDawn.restTime(level,0)) return false;
         if (NightRest.tick(level,v)) return true;
         var home=v.getBrain().getMemory(MemoryModuleType.HOME).filter(h->h.dimension().equals(level.dimension()));
         if(home.isEmpty()) return false;

@@ -19,6 +19,9 @@ ext.adaptExpanded = { File root, String target ->
             t=t.replace("BlockTags.${name}", 'net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.BLOCK,net.minecraft.resources.Identifier.withDefaultNamespace("'+name.toLowerCase(Locale.ROOT)+'"))')
         }
         if (target in ['26.3','26.4']) {
+            if(file.name=='PlayerBedMixin.java') {
+                t=t.replace('personalBed(BlockPos pos,','personalBed(net.minecraft.world.level.block.AbstractBedBlock bed,net.minecraft.world.level.block.state.BlockState state,net.minecraft.world.attribute.BedRule rule,BlockPos pos,')
+            }
             if(file.name in ['BedUseMixin.java','RestBeds.java','NightRest.java']) {
                 t=t.replace('BedBlock','AbstractBedBlock')
             }

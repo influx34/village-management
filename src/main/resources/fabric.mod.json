@@ -1,8 +1,9 @@
 {
   "schemaVersion": 1,
-  "id": "belediye",
-  "version": "2.8.0",
-  "name": "Village Management",
+  "id": "villagewake",
+  "provides": ["belediye"],
+  "version": "3.0.0",
+  "name": "VillageWake",
   "icon": "assets/belediye/icon.png",
   "license": "All Rights Reserved",
   "description": "Manage seven village professions, pay for shifts and trade with villagers in a shared local economy. Includes English and Turkish menus.",

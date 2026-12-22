@@ -3,10 +3,22 @@ plugins {
 }
 
 group = 'tr.belediye'
-version = '2.8.0'
-base.archivesName = 'belediye-fabric-1.20.1'
+version = '3.0.0'
+base.archivesName = 'villagewake-fabric-1.20.1'
+
+sourceSets.main.java.srcDir('src/main/fabric')
+processResources {
+    filesMatching('fabric.mod.json') {
+        filter { line -> line.replace('"entrypoints": {', '"entrypoints": { "modmenu": ["tr.belediye.client.VillageWakeModMenu"],')
+                .replace('"tr.belediye.client.BelediyeClient"', '"tr.belediye.client.BelediyeClient", "tr.belediye.client.FabricSettings"') }
+    }
+}
 
 repositories {
+    maven {
+        url = 'https://maven.terraformersmc.com/releases/'
+        content { includeModule 'com.terraformersmc', 'modmenu' }
+    }
     mavenCentral()
     maven {
         url 'https://api.modrinth.com/maven'
@@ -24,7 +36,7 @@ loom {
 def compileMod = { String coordinate, String filename, String sha256 ->
     File artifact = file("libs/$filename")
     if (!artifact.isFile()) {
-        def config = configurations.detachedConfiguration(dependencies.create("maven.modrinth:$coordinate"))
+        def config = configurations.detachedConfiguration(dependencies.create(coordinate.startsWith("com.terraformersmc:") ? coordinate : "maven.modrinth:$coordinate"))
         config.transitive = false
         artifact = config.singleFile
     }
@@ -47,6 +59,8 @@ ant.zip(destfile: jadeApi) {
 }
 
 dependencies {
+    modCompileOnly files(compileMod('com.terraformersmc:modmenu:7.2.2', 'modmenu-7.2.2.jar',
+        'a041b0f0305ffa5eb90120aa23768e1cfbb27583904b1751e3783c0f69382f1a'))
     modCompileOnly files(carryOn)
     modCompileOnly files(jadeApi)
     minecraft 'com.mojang:minecraft:1.20.1'

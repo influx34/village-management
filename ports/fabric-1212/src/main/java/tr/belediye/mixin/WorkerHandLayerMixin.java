@@ -27,6 +27,8 @@ abstract class WorkerHandLayerMixin {
         if (!(state instanceof VillagerRenderState v) ||
                 !(((RenderLayer<?,?>)(Object)this).getParentModel() instanceof VillagerModel model)) return;
         WorkerVisual visual=WorkerVisual.at(v);
+        if(visual!=null&&tr.belediye.client.FamilyModel.active(visual.appearance()))
+            tr.belediye.client.FamilyModel.draw(v,visual,model,pose,buffers,light,v.walkAnimationPos,v.walkAnimationSpeed,v.ageInTicks);
         if (visual==null || !visual.working()) return;
         WorkerArms.render(model,v,visual,itemRenderer,visual.tool(),pose,buffers,light,0,v.xRot,v.walkAnimationPos,v.walkAnimationSpeed);
         ci.cancel();

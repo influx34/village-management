@@ -19,7 +19,7 @@ if (!neoVersions[target]) throw new GradleException("Unknown NeoForge target: $t
 ext.loaderVersion = neoVersions[target]
 ext.loaderMajor = 20
 version = new groovy.json.JsonSlurper().parse(file('../../src/main/resources/fabric.mod.json')).version
-base.archivesName = "belediye-neoforge-$target"
+base.archivesName = "villagewake-neoforge-$target"
 layout.buildDirectory.set(file("build/neo-$target"))
 apply from: '../economy/quotes.gradle'
 useMerchantQuotes(target)

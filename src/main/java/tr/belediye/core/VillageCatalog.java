@@ -45,6 +45,7 @@ public final class VillageCatalog {
     public record Quote(int quantity, Item currency, int price, int copper) {}
 
     public static long resalePayout(com.google.gson.JsonObject row, int quantity) {
+        if(row.has("totals"))return row.getAsJsonArray("totals").get(quantity).getAsLong();
         int remaining=row.has("remaining")?row.get("remaining").getAsInt():0;
         int durability=row.has("durability")?row.get("durability").getAsInt():0;
         long standard=resalePayout(row.get("unit").getAsInt(),quantity,remaining,durability);

@@ -1,0 +1,118 @@
+ext.wakeClient = { File tree, int ver ->
+    // CLIENT
+    if(ver==12000)project.wakeEdit(tree,'client/DeskSkin'){s->s.replace('protected void renderWidget(', 'public void renderWidget(')}
+    if(ver>=12105 && ver<12109)project.wakeEdit(tree,'client/VillageSignRenderer'){s->s.replace('int light,int overlay){','int light,int overlay,net.minecraft.world.phys.Vec3 camera){')}
+    if(ver>=12109){
+        project.wakeEdit(tree,'client/VillageSignRenderer'){s->s.replace('ctx.getFont()', 'ctx.font()')}
+        if(ver<=12110)['DeskSkin','FamilyPanel'].each{name->project.wakeEdit(tree,'client/'+name){s->s.replace('.renderOutline(','.submitOutline(')}}
+    }
+    if(ver>=260200){
+        ['FamilyModel','VillageSignRenderer'].each{name->project.wakeEdit(tree,'client/'+name){s->s.replace('import net.minecraft.client.renderer.MultiBufferSource;','')}}
+    }
+    if(ver>=12111&&ver<260000){
+        ['BelediyeScreen','DeskSkin'].each{name->project.wakeEdit(tree,'client/'+name){s->s.replace('behind.init(minecraft,width,height)','behind.init(width,height)').replace('void renderWidget(', 'void renderContents(').replaceAll(/(?s)(class TaxRow extends StringWidget .*?)void renderContents\(/,'$1void renderWidget(')}}
+    }
+    if(ver>=260000 && ver<260400)project.wakeEdit(tree,'client/VillageWakeSettings'){s->s.replace('extractBackground(g);','extractBackground(g,mx,my,dt);')}
+    if(ver>=12002){
+        project.wakeEdit(tree,'client/FamilyPanel'){s->s.replace('if(field!=null)field.tick();','')}
+        project.wakeEdit(tree,'client/VillageWakeSettings'){s->s.replace('renderBackground(g);',ver>=260000?'extractBackground(g,mx,my,dt);':'renderBackground(g,mx,my,dt);')}
+    }
+    project.wakeEdit(tree,'client/FamilyModel'){s->
+        if(ver>=12005)s=s.replace('.normal(p.normal(),','.normal(p,')
+        if(ver>=12100)s=s.replace('out.vertex(p.pose(),','out.addVertex(p.pose(),').replace('.color(r,g,blue,255).uv(','.setColor(r,g,blue,255).setUv(')
+             .replace('.overlayCoords(overlay).uv2(light)','.setOverlay(overlay).setLight(light)').replace('.normal(p,','.setNormal(p,').replace('.endVertex()','')
+        if(ver>=12102){
+            def shader=ver>=12106?'net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED':'net.minecraft.client.renderer.RenderType::guiTextured'
+            s=s.replace('active(Villager v){\n        int a=((ResidentOutfit)v).belediye$appearance();','active(int a){')
+                .replace('draw(Villager v,VillagerModel<?> model,','draw(net.minecraft.client.renderer.entity.state.VillagerRenderState v,WorkerVisual visual,VillagerModel model,')
+                .replace('v.isInvisible()','v.isInvisible').replace('var outfit=(ResidentOutfit)v;','')
+                .replace('outfit.belediye$appearance()','visual.appearance()').replace('outfit.belediye$outfit()','visual.role()').replace('WorkerArms.working(v)','visual.working()')
+                .replace('.setPixelRGBA(','.setPixel(').replace('0xff000000|(blue<<16)|(green<<8)|red','0xff000000|(red<<16)|(green<<8)|blue')
+                .replace('return Minecraft.getInstance().getTextureManager().register("belediye_face",t);','var id=tr.belediye.Belediye.id("face_"+portraits.size());Minecraft.getInstance().getTextureManager().register(id,t);return id;')
+                .replace('white=Minecraft.getInstance().getTextureManager().register("belediye_family",t);','white=tr.belediye.Belediye.id("family_white");Minecraft.getInstance().getTextureManager().register(white,t);')
+                .replace('g.blit(texture,x,y,width,height,0,0,28,34,28,34);','g.blit('+shader+',texture,x,y,0F,0F,width,height,28,34,28,34);')
+        }
+        if(ver>=12105)s=s.replace('new DynamicTexture(','new DynamicTexture("VillageWake",')
+        if(ver>=12109)s=s.replace('MultiBufferSource buffers','net.minecraft.client.renderer.SubmitNodeCollector buffers')
+             .replace('var target=buffers.getBuffer(','var type=(')
+             .replace('for(var face:group.getValue().faces(stage))emit(face,pose.last(),target,dye,light,overlay);','var faces=group.getValue().faces(stage);buffers.submitCustomGeometry(pose,type,(matrix,target)->{for(var face:faces)emit(face,matrix,target,dye,light,overlay);});')
+        s
+    }
+    if(ver>=12106){
+        ['FamilyPanel','BelediyeScreen'].each{name->project.wakeEdit(tree,'client/'+name){s->
+            s.replace('.pushPose()', '.pushMatrix()').replace('.popPose()', '.popMatrix()')
+             .replace('pose.translate(cx()+view.panX,cy()+view.panY,0);','pose.translate((float)(cx()+view.panX),(float)(cy()+view.panY));')
+             .replace('pose.translate(0,-layout.height/2.0,0);','pose.translate(0,-layout.height/2f);')
+             .replace('pose.translate(x,y,0);','pose.translate(x,y);').replace('pose.translate(l+45,yy+6,0);','pose.translate(l+45,yy+6);')
+             .replace('g.pose().translate(left+9,top+4,0);','g.pose().translate(left+9,top+4);')
+             .replace('g.pose().translate(0,0,190);','g.nextStratum();')
+             .replace('g.flush();','').replace('1.25f,1.25f,1);','1.25f,1.25f);').replace('(float)view.scale,1);','(float)view.scale);')
+             .replace('pose.scale(scale,1,1);','pose.scale(scale,1);').replace('g.renderTooltip(font,Component.literal(detail),mx,my);','g.setTooltipForNextFrame(font,Component.literal(detail),mx,my);')
+        }}
+    }
+    if(ver>=12109){
+        def event='net.minecraft.client.input.MouseButtonEvent event'
+        def xy='double x=event.x(),y=event.y();'
+        def btn=xy+'int button=event.button();'
+        project.wakeEdit(tree,'client/DeskSkin'){s->s.replace('onClick(double x,double y){','onClick('+event+',boolean doubleClick){'+xy)
+            .replace('onRelease(double x,double y){','onRelease('+event+'){'+xy).replace('super.onClick(x,y);','super.onClick(event,false);')}
+        project.wakeEdit(tree,'client/BelediyeScreen'){s->s.replace('mouseClicked(double x,double y,int button){','mouseClicked('+event+',boolean doubleClick){'+btn)
+            .replace('mouseDragged(double x,double y,int button,double dx,double dy){','mouseDragged('+event+',double dx,double dy){'+btn)
+            .replace('mouseReleased(double x,double y,int button){','mouseReleased('+event+'){'+btn).replace('tile.onRelease(x,y);','tile.onRelease(event);')}
+        project.wakeEdit(tree,'client/OrderQuantityScreen'){s->s.replace('if(button==0&&getFocused() instanceof DeskSkin.Tile','if(event.button()==0&&getFocused() instanceof DeskSkin.Tile').replace('tile.onRelease(x,y);','tile.onRelease(event);')}
+        project.wakeEdit(tree,'client/VillageSignRenderer'){s->
+            s=s.replace('BlockEntityRenderer<VillageSignEntity>','BlockEntityRenderer<VillageSignEntity,VillageSignRenderer.State>')
+             .replace('MultiBufferSource buffers','net.minecraft.client.renderer.SubmitNodeCollector buffers')
+             .replaceAll(/(?s)    @Override public void render\(VillageSignEntity.*?pose.pushPose\(\);/,'''    public static final class State extends net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState {
+        tr.belediye.core.VillageService.SignInfo info;
+        net.minecraft.core.Direction facing;
+    }
+    @Override public State createRenderState(){return new State();}
+    @Override public void extractRenderState(VillageSignEntity entity,State state,float partial,net.minecraft.world.phys.Vec3 camera,net.minecraft.client.renderer.feature.ModelFeatureRenderer.CrumblingOverlay damage){
+        BlockEntityRenderer.super.extractRenderState(entity,state,partial,camera,damage);
+        state.info=entity.info();
+        state.facing=entity.getBlockState().getValue(VillageSign.FACING);
+    }
+    @Override public void submit(State state,PoseStack pose,net.minecraft.client.renderer.SubmitNodeCollector buffers,net.minecraft.client.renderer.state.CameraRenderState camera){
+        var info=state.info; var facing=state.facing; int light=state.lightCoords;
+        pose.pushPose();''')
+             .replace('font.drawInBatch(message,-width/2f,-4,color,false,pose.last().pose(),buffers,Font.DisplayMode.NORMAL,0,light);','buffers.submitText(pose,-width/2f,-4,message.getVisualOrderText(),false,Font.DisplayMode.NORMAL,light,color,0,0);')
+            if(ver>=12111)s=s.replace('ctx.getFont()','ctx.font()')
+            if(ver>=260000)s=s.replace('renderer.state.CameraRenderState','renderer.state.level.CameraRenderState')
+            s
+        }
+    }
+    if(ver>=12111)project.wakeEdit(tree,'client/DeskSkin'){s->s.replace('import net.minecraft.Util;', 'import net.minecraft.util.Util;')}
+    if(ver>=260000){
+        ['BelediyeScreen','FamilyPanel','DeskSkin','VillageWakeSettings'].each{name->project.wakeEdit(tree,'client/'+name){s->s.replace('behind.init(minecraft,width,height)','behind.init(width,height)').replace('behind.render(g,','behind.extractRenderState(g,').replace('g.renderItem(','g.item(').replace('g.drawCenteredString(','g.centeredText(')}}
+    }
+    if(ver>=260400){
+        project.wakeEdit(tree,'client/DeskSkin'){s->s.replace('extractContents(GuiGraphicsExtractor g,int mx,int my,float delta)','extractContents(GuiGraphicsExtractor g)').replace('isHoveredOrFocused()', '(isHovered()||isFocused())')}
+        project.wakeEdit(tree,'client/VillageWakeSettings'){s->s.replace('extractRenderState(GuiGraphicsExtractor g,int mx,int my,float dt)','extractRenderState(GuiGraphicsExtractor g)').replace('super.extractRenderState(g,mx,my,dt);','super.extractRenderState(g);')}
+        project.wakeEdit(tree,'client/BelediyeScreen'){s->s.replace('behind.extractRenderState(g,-999,-999,delta);','g.extractWithoutMouse(()->behind.extractRenderState(g));').replace('super.extractRenderState(g,mouseX,mouseY,delta);','super.extractRenderState(g);')}
+        project.wakeEdit(tree,'client/FamilyPanel'){s->s.replace('String value=line.getString();','String value=line.getString(32767);')
+            .replace('up.visible=down.visible=maxScroll()>0;', 'up.setVisible(maxScroll()>0);down.setVisible(maxScroll()>0);')
+            .replace('forUI(SoundEvents.UI_BUTTON_CLICK,1f)','forUI(SoundEvents.UI_BUTTON_CLICK)')}
+        project.wakeEdit(tree,'client/FamilyModel'){s->
+            s.replace('import net.minecraft.client.renderer.texture.DynamicTexture;', 'import net.minecraft.client.renderer.texture.*;')
+             .replace('g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED,','g.blit(net.minecraft.client.gui.GuiPipeline.TEXTURED,')
+             .replace('getTextureManager().register(','getTextureManager().registerProvider(')
+             .replace('    private static Identifier white;', '''    private static Identifier white;
+    private static final class DynamicTexture extends TextureProvider2d {
+        private final int width,height;
+        private final int[] pixels;
+        DynamicTexture(String label,int width,int height,boolean clear){
+            this.width=width;this.height=height;pixels=new int[width*height];
+        }
+        DynamicTexture getPixels(){return this;}
+        void setPixel(int x,int y,int color){pixels[y*width+x]=color;}
+        void upload(){}
+        @Override public TextureContents prepareState(net.minecraft.server.packs.resources.ResourceManager resources,Identifier id){
+            var image=new com.mojang.blaze3d.platform.NativeImage(width,height,false);
+            for(int y=0;y<height;y++)for(int x=0;x<width;x++)image.setPixel(x,y,pixels[y*width+x]);
+            return new TextureContents(image,null);
+        }
+    }''')
+        }
+    }
+}

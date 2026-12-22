@@ -6,7 +6,7 @@ group = 'tr.belediye'
 def parentSources = file('../../src/main')
 def metadata = new groovy.json.JsonSlurper().parse(new File(parentSources, 'resources/fabric.mod.json'))
 version = metadata.version
-base.archivesName = 'belediye-forge-1.20.1'
+base.archivesName = 'villagewake-forge-1.20.1'
 
 repositories {
     exclusiveContent {

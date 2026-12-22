@@ -11,7 +11,7 @@ def major = forgeVersion.tokenize('.')[0] as int
 def parentSources = file('../../src/main')
 def metadata = new groovy.json.JsonSlurper().parse(new File(parentSources, 'resources/fabric.mod.json'))
 version = metadata.version
-base.archivesName = "belediye-forge-$target"
+base.archivesName = "villagewake-forge-$target"
 layout.buildDirectory.set(file("build/$target"))
 apply from: '../economy/quotes.gradle'
 useMerchantQuotes(target)

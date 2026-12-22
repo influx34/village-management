@@ -1,0 +1,46 @@
+ext.wakeLegacy = { File tree, int ver ->
+    // LEGACY
+    // 1.19.0 uses the registry key for system chat. 1.19.1 switched back to the overlay flag.
+    if(ver==11900){
+        ['VillageLife','ResidentBeds','Family','VillageJournal'].each{name->project.wakeEdit(tree,'core/'+name){s->
+            s.replaceAll(/(?s)\.broadcastSystemMessage\(([^;]+?),false\);/,'.broadcastSystemMessage($1,net.minecraft.network.chat.ChatType.SYSTEM);')
+        }}
+    }
+    if(ver<11900){
+        ['VillageLife','ResidentBeds','Family','VillageJournal'].each{name->project.wakeEdit(tree,'core/'+name){s->
+            s.replaceAll(/(?s)\.broadcastSystemMessage\(([^;]+?),false\);/,'.broadcastMessage($1,net.minecraft.network.chat.ChatType.SYSTEM,net.minecraft.Util.NIL_UUID);')
+        }}
+        project.wakeEdit(tree,'core/FamilyRecord'){s->s.replace('com.google.gson.new JsonParser()', 'new com.google.gson.JsonParser()')}
+        project.wakeEdit(tree,'client/FamilyGraph'){s->s.replace('data.deepCopy()','new com.google.gson.JsonParser().parse(data.toString()).getAsJsonObject()')}
+        project.wakeEdit(tree,'client/VillageWakeSettings'){s->s.replace('rows.isEmpty()', 'rows.size()==0')}
+        if(ver<11802)project.wakeEdit(tree,'core/Family'){s->s.replace('VillagerType.byBiome(level.getBiome(p))','VillagerType.byBiome(level.getBiomeName(p))')}
+    }
+    if(ver<11904)project.wakeEdit(tree,'client/VillageSignRenderer'){s->s.replace('Font.DisplayMode.NORMAL','false')}
+    if(ver<11800){
+        project.wakeEdit(tree,'VillageSignEntity'){s->s.replace('protected void saveAdditional(CompoundTag tag)','public CompoundTag save(CompoundTag tag)').replace('super.saveAdditional(tag);','super.save(tag);')
+            .replace('        fields(tag);','        fields(tag);return tag;').replace('ClientboundBlockEntityDataPacket.create(this)','new ClientboundBlockEntityDataPacket(worldPosition,0,getUpdateTag())')}
+    }
+    def gui='net.minecraft.client.gui.GuiComponent'
+    def pre=ver<11903
+    ['FamilyModel','FamilyPanel','BelediyeScreen','DeskSkin','VillageWakeSettings','OrderQuantityScreen'].each{name->
+        project.wakeEdit(tree,'client/'+name){s->
+            s=s.replace('net.minecraft.client.gui.GuiGraphics','com.mojang.blaze3d.vertex.PoseStack').replace('GuiGraphics g','PoseStack g')
+            .replace('Consumer<AbstractWidget>', 'Consumer<net.minecraft.client.gui.components.AbstractWidget>')
+            .replace('g.fill(',gui+'.fill(g,').replace('g.renderOutline(', (ver<11904?'Frames.outline':gui+'.renderOutline')+'(g,')
+            .replace('g.drawCenteredString(',gui+'.drawCenteredString(g,')
+            .replace('g.drawString(font,','font.draw(g,').replace('g.drawString(f,','f.draw(g,')
+            .replaceAll(/(?s)((?:f|font)\.draw\(g,[^;]+?),false\);/,'$1);')
+            .replace('g.pose()','g').replace('g.flush();','')
+            .replace('g.blit(texture,x,y,width,height,0,0,28,34,28,34);','com.mojang.blaze3d.systems.RenderSystem.setShaderTexture(0,texture);'+gui+'.blit(g,x,y,width,height,0,0,28,34,28,34);')
+            .replace('g.renderItem(','net.minecraft.client.Minecraft.getInstance().getItemRenderer().renderAndDecorateFakeItem('+(ver>=11904?'g,':''))
+            .replace('g.renderTooltip(font,','net.minecraft.client.Minecraft.getInstance().screen.renderTooltip(g,')
+            .replace('g.enableScissor(x+2,top,x+w-2,bottom);','''var window=net.minecraft.client.Minecraft.getInstance().getWindow(); double factor=window.getGuiScale();
+        com.mojang.blaze3d.systems.RenderSystem.enableScissor((int)((x+2)*factor),(int)(window.getHeight()-bottom*factor),(int)((w-4)*factor),(int)((bottom-top)*factor));''')
+            .replace('g.disableScissor();','com.mojang.blaze3d.systems.RenderSystem.disableScissor();')
+            .replace('protected void renderWidget(PoseStack','public void '+(ver<11904?'renderButton':'renderWidget')+'(PoseStack')
+            if(ver<11904)s=s.replace('&&isHovered());',ver<11800?'&&(isHovered()||isFocused()));':'&&isHoveredOrFocused());')
+            s
+        }
+    }
+    if(ver<12000)project.wakeEdit(tree,'VillageSign'){s->s.replace('.pushReaction(net.minecraft.world.level.material.PushReaction.BLOCK)','').replace('    VillageSign(){','    @Override public net.minecraft.world.level.material.PushReaction getPistonPushReaction(BlockState state){return net.minecraft.world.level.material.PushReaction.BLOCK;}\n    VillageSign(){')}
+}

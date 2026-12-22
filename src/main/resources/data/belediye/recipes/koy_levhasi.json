@@ -1,0 +1,6 @@
+{
+  "type":"minecraft:crafting_shaped",
+  "pattern":[" C "," S ","P P"],
+  "key":{"C":{"item":"minecraft:copper_ingot"},"S":{"tag":"minecraft:signs"},"P":{"item":"minecraft:stick"}},
+  "result":{"item":"belediye:koy_levhasi"}
+}

@@ -27,7 +27,10 @@ public final class ManagementDesk extends HorizontalDirectionalBlock implements 
     @Override public DeskEntity newBlockEntity(BlockPos pos,BlockState state) {return new DeskEntity(pos,state);}
     @Override public void setPlacedBy(Level level,BlockPos pos,BlockState state,net.minecraft.world.entity.LivingEntity placer,net.minecraft.world.item.ItemStack stack) {
         super.setPlacedBy(level,pos,state,placer,stack);
-        if(level instanceof ServerLevel world && level.getBlockEntity(pos) instanceof DeskEntity desk) desk.attach(world);
+        if(level instanceof ServerLevel world && level.getBlockEntity(pos) instanceof DeskEntity desk) {
+            desk.attach(world);
+            if(placer instanceof ServerPlayer p)tr.belediye.core.VillageService.placed(p,pos);
+        }
     }
     @Override public void playerWillDestroy(Level level,BlockPos pos,BlockState state,Player player) {
         if(level instanceof ServerLevel world && level.getBlockEntity(pos) instanceof DeskEntity desk) desk.attach(world);

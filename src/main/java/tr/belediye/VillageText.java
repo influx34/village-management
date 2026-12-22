@@ -29,7 +29,7 @@ public final class VillageText {
 
     private static Map<String,String> read(String name) {
         var stream=VillageText.class.getResourceAsStream("/assets/belediye/"+name);
-        if(stream==null) throw new IllegalStateException("Missing Village Management resource "+name);
+        if(stream==null) throw new IllegalStateException("Missing VillageWake resource "+name);
         try(var reader=new InputStreamReader(stream,StandardCharsets.UTF_8)){
             var values=new LinkedHashMap<String,String>();
             JsonParser.parseReader(reader).getAsJsonObject().entrySet()

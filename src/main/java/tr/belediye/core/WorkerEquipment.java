@@ -29,8 +29,10 @@ public final class WorkerEquipment {
     private WorkerEquipment() {}
     static final class Kit {
         ItemStack primary = ItemStack.EMPTY, bucket = ItemStack.EMPTY, pickaxe = ItemStack.EMPTY, shovel = ItemStack.EMPTY;
+        long repairSince=Long.MIN_VALUE;
         CompoundTag save() {
             CompoundTag tag = new CompoundTag();
+            if(repairSince!=Long.MIN_VALUE)tag.putLong("RepairSince",repairSince);
             if (!primary.isEmpty()) tag.put("Tool",primary.save(new CompoundTag()));
             if (!bucket.isEmpty()) tag.put("Bucket",bucket.save(new CompoundTag()));
             if (!pickaxe.isEmpty()) tag.put("Pickaxe",pickaxe.save(new CompoundTag()));
@@ -39,6 +41,7 @@ public final class WorkerEquipment {
         }
         static Kit load(CompoundTag tag) {
             Kit kit = new Kit();
+            if(tag.contains("RepairSince"))kit.repairSince=tag.getLong("RepairSince");
             if (tag.contains("Tool")) kit.primary=ItemStack.of(tag.getCompound("Tool"));
             if (tag.contains("Bucket")) kit.bucket=ItemStack.of(tag.getCompound("Bucket"));
             if (tag.contains("Pickaxe")) kit.pickaxe=ItemStack.of(tag.getCompound("Pickaxe"));
@@ -50,7 +53,20 @@ public final class WorkerEquipment {
                 data.refunds.computeIfAbsent(player,id -> new ArrayList<>()).add(item);
             primary=ItemStack.EMPTY; bucket=ItemStack.EMPTY; pickaxe=ItemStack.EMPTY; shovel=ItemStack.EMPTY;
         }
+        void returnToHall(VillageData data,String hall) {
+            if(hall.isEmpty())return;
+            for(var item:List.of(primary,bucket,pickaxe,shovel))if(!item.isEmpty())
+                data.returnedTools.computeIfAbsent(hall,k->new java.util.ArrayDeque<>()).add(item.copy());
+            primary=bucket=pickaxe=shovel=ItemStack.EMPTY;
+            repairSince=Long.MIN_VALUE;
+            data.setDirty();
+        }
         boolean damaged() { return primary.isDamaged() || bucket.isDamaged() || pickaxe.isDamaged() || shovel.isDamaged(); }
+        void restore() {
+            repairSince=Long.MIN_VALUE;
+            for (ItemStack stack : List.of(primary,bucket,pickaxe,shovel))
+                if (stack.isDamaged()) stack.setDamageValue(0);
+        }
     }
     static String needs(Role role) {
         return switch (role) {
@@ -91,7 +107,6 @@ public final class WorkerEquipment {
         if (toolSlot>=0) r.reservedEquipment.primary=inv.removeItem(toolSlot,1);
         if (bucketSlot>=0) r.reservedEquipment.bucket=inv.removeItem(bucketSlot,1);
         if (pickSlot>=0) r.reservedEquipment.pickaxe=inv.removeItem(pickSlot,1);
-        r.equipment.refund(data,player.getUUID());
         inv.setChanged();
         return "";
     }
@@ -157,6 +172,41 @@ public final class WorkerEquipment {
     private static boolean worn(ItemStack tool) {
         return tool.isDamageableItem() && tool.getMaxDamage()-tool.getDamageValue()<=1;
     }
+    // One invoice per kit, priced like a manual repair. A town pays an expense,
+    // not taxable income to the worker. This uses the saved hall, even far from the desk.
+    private static int repairCost() { return VillageEconomy.Coin.GOLD.units; }
+    private static boolean funded(VillageData data,Resident r) {
+        var account=data.treasuries.get(r.hall);
+        return !r.hall.isEmpty() && account!=null && account.get(VillageEconomy.Coin.MINT)>=repairCost();
+    }
+    public static boolean lacksRepairFunds(ServerLevel level,Villager v) {
+        VillageData data=VillageData.get(level.getServer());
+        Resident r=data.residents.get(v.getUUID());
+        return r!=null && !warning(r).isEmpty() && !funded(data,r);
+    }
+    // This is only a preflight. Viewing a report or failing to pay a wage must never spend coins.
+    public static String shiftBlocker(ServerLevel level,Villager v) {
+        String issue=blocked(level,v);
+        if(issue.isEmpty()) return issue;
+        VillageData data=VillageData.get(level.getServer());
+        Resident r=data.residents.get(v.getUUID());
+        return r!=null && issue.equals(warning(r)) && funded(data,r) && !r.life.retired
+                && !r.life.family.maternityLeave() ? "" : issue;
+    }
+    public static void shiftStarted(ServerLevel level,Villager v) {
+        VillageData data=VillageData.get(level.getServer());
+        Resident r=data.residents.get(v.getUUID());
+        if(r!=null) tick(level,v,r,data,true);
+    }
+    static boolean needsRepair(Resident r) {
+        return !r.life.baby && !r.life.retired && !r.life.family.maternityLeave()
+                && !needs(r.role).isEmpty() && !warning(r).isEmpty();
+    }
+    static void trackRepair(VillageData data,Resident r,boolean waiting,long day) {
+        if(waiting==(r.equipment.repairSince!=Long.MIN_VALUE))return;
+        r.equipment.repairSince=waiting?day:Long.MIN_VALUE;
+        data.setDirty();
+    }
     private static String warning(Resident r) {
         if (worn(r.equipment.shovel)) return "Küreği kırılmak üzere";
         if (worn(r.equipment.pickaxe)) return "Kazması kırılmak üzere";
@@ -181,13 +231,19 @@ public final class WorkerEquipment {
         wear(level,v,tool(level,v,kind));
     }
     public static void wear(ServerLevel level,Villager v,ItemStack held) {
+        wear(level,v,held,0);
+    }
+    public static void wear(ServerLevel level,Villager v,ItemStack held,int mendingPoints) {
         VillageData data=VillageData.get(level.getServer());
         Resident r=data.residents.get(v.getUUID());
         if (r==null) return;
         if (!held.isDamageableItem() || worn(held)) return;
-        held.hurt(1,v.getRandom(),null);
+        if(r.life.trait!=VillageLife.Trait.CAREFUL || v.getRandom().nextInt(4)!=0)
+            held.hurt(1,v.getRandom(),null);
+        // Apply the job's Mending credit before deciding whether to bill the treasury.
+        if (mendingPoints>0) held.setDamageValue(Math.max(0,held.getDamageValue()-mendingPoints));
         data.setDirty();
-        if (worn(held)) tick(level,v,r,data);
+        if (worn(held)) tick(level,v,r,data,true);
     }
     static boolean showingWarning(Villager v,Resident r) {
         return r!=null && !r.warningName.isEmpty() && v.hasCustomName()
@@ -195,7 +251,30 @@ public final class WorkerEquipment {
                     || r.warningName.equals(Component.Serializer.toJson(v.getCustomName())));
     }
     static void tick(ServerLevel level,Villager v,Resident r,VillageData data) {
-        String text=warning(r);
+        tick(level,v,r,data,false);
+    }
+    private static void tick(ServerLevel level,Villager v,Resident r,VillageData data,boolean onDuty) {
+        String text=r.life.family.maternityLeave()?"":warning(r);
+        boolean canRepair=!text.isEmpty() && !r.life.retired && v.isAlive() && !v.isBaby()
+                && !needs(r.role).isEmpty() && funded(data,r);
+        if (canRepair && (onDuty || tr.belediye.work.LaborService.activeForRepair(level,v,r.role.id()))
+                && VillageEconomy.treasuryWithdraw(data,r.hall,VillageEconomy.Coin.MINT,repairCost())) {
+            VillageJournal.of(data,r.hall).add(VillagePrices.today(level.getServer()),"repair",repairCost());
+            r.equipment.restore();
+            text="";
+            // A later deposit can catch the worker en route after a previous failed repair.
+            if(!r.warningName.isEmpty()) {
+                var walk=v.getBrain().getMemory(MemoryModuleType.WALK_TARGET);
+                if(walk.isPresent() && walk.get().getTarget().currentBlockPosition().equals(tr.belediye.Treasury.location(level,r.hall))) {
+                    v.getBrain().eraseMemory(MemoryModuleType.WALK_TARGET);
+                    v.getNavigation().stop();
+                }
+                tr.belediye.work.LaborService.equipmentChanged(level,v);
+            }
+        }
+        boolean waiting=!text.isEmpty() && !r.life.retired && !r.hall.isEmpty() && !needs(r.role).isEmpty();
+        if(waiting!=(r.equipment.repairSince!=Long.MIN_VALUE))
+            trackRepair(data,r,waiting,VillageDawn.today(level.getServer()));
         boolean shown=showingWarning(v,r);
         if (text.isEmpty()) {
             if (r.warningName.isEmpty()) return;
@@ -214,7 +293,7 @@ public final class WorkerEquipment {
             v.setCustomName(warningLabel); v.setCustomNameVisible(true);
             r.warningName=label; data.setDirty();
         }
-        if (v.isSleeping() || !level.isDay() || v.getBrain().isActive(Activity.PANIC)
+        if (canRepair || v.isSleeping() || (VillageDawn.seasonal(level) ? VillageDawn.night(level) : !level.isDay()) || v.getBrain().isActive(Activity.PANIC)
                 || v.getBrain().isActive(Activity.HIDE) || v.getBrain().isActive(Activity.RAID)
                 || v.getBrain().hasMemoryValue(MemoryModuleType.NEAREST_HOSTILE)) return;
         BlockPos desk=tr.belediye.Treasury.location(level,r.hall);
@@ -278,10 +357,7 @@ public final class WorkerEquipment {
         if (action.equals("gearRepair")) {
             if (!r.equipment.damaged()) return "Ekipman onarım gerektirmiyor.";
             if (!VillageService.pay(p,Items.GOLD_INGOT,1)) return "Onarım için 1800 madeni para gerekiyor.";
-            if (r.equipment.primary.isDamaged()) r.equipment.primary.setDamageValue(0);
-            if (r.equipment.bucket.isDamaged()) r.equipment.bucket.setDamageValue(0);
-            if (r.equipment.pickaxe.isDamaged()) r.equipment.pickaxe.setDamageValue(0);
-            if (r.equipment.shovel.isDamaged()) r.equipment.shovel.setDamageValue(0);
+            r.equipment.restore();
             VillageEconomy.receive(data,r,Items.GOLD_INGOT,1);
             tr.belediye.work.LaborService.equipmentChanged(p.serverLevel(),v);
             tick(p.serverLevel(),v,r,data);

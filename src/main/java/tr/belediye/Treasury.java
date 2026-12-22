@@ -56,6 +56,13 @@ public final class Treasury {
             data.setDirty();
         }
     }
+    public static java.util.Map<String,BlockPos> installedDesks(ServerLevel level) {
+        var result=new java.util.TreeMap<String,BlockPos>();
+        TreasuryData.get(level).halls.forEach((pos,vault)->{
+            if(vault.deskPresent)result.put(villageKey(level,pos),pos);
+        });
+        return result;
+    }
     public static BlockPos location(ServerLevel level,String key) {
         for(var entry:TreasuryData.get(level).halls.entrySet())
             if(entry.getValue().deskPresent && villageKey(level,entry.getKey()).equals(key)) return entry.getKey();
@@ -75,6 +82,7 @@ public final class Treasury {
             if(vault==null) continue;
             vault.deskPresent=true;
             here.halls.put(pos.immutable(),vault);
+            refill(level,pos);
             origin.setDirty();here.setDirty();
             PersonalDepots.deskChanged(level,pos);
             return;
@@ -164,6 +172,16 @@ public final class Treasury {
         if(nearest!=null) bind(data,nearest,pos);
         return nearest;
     }
+    public static void collectReturns(net.minecraft.server.MinecraftServer server,String key) {
+        for(var level:server.getAllLevels()) {
+            var pos=location(level,key);
+            if(pos!=null){refill(level,pos);return;}
+        }
+    }
+    private static int refill(ServerLevel level,BlockPos hall) {
+        var data=TreasuryData.get(level);
+        return tr.belediye.core.VillageService.refillTools(level,hall,data.halls.get(hall).stock,data::setDirty);
+    }
     public static JsonObject view(ServerPlayer p,BlockPos chest) {
         ServerLevel level=p.serverLevel(); BlockPos hall=level.getBlockState(chest).is(Belediye.DESK)?chest:deskFor(level,chest);
         JsonObject json=new JsonObject(); json.addProperty("view","treasury"); json.addProperty("title","Belediye varlıkları");
@@ -177,6 +195,7 @@ public final class Treasury {
             row.addProperty("name",VillageEconomy.currencyLabel(coin)); row.addProperty("nameCurrency",true);
             row.addProperty("count",VillageEconomy.treasuryAvailable(level,hall,coin)); coins.add(row);
         }
+        json.addProperty("waitingTools",refill(level,hall));
         var stacks=TreasuryData.get(level).halls.get(hall).stock;
         for(int i=0;i<stacks.size();i++) {
             ItemStack stack=stacks.get(i); if(stack.isEmpty()) continue;
@@ -191,6 +210,7 @@ public final class Treasury {
         BlockPos hall=level.getBlockState(chest).is(Belediye.DESK)?chest:deskFor(level,chest); if(hall==null) return "Önce kasayı bir yönetim masasına bağla.";
         var data=TreasuryData.get(level); var vault=data.halls.get(hall);
         if(action.equals("treasuryStoreHand")) {
+            refill(level,hall);
             ItemStack hand=p.getMainHandItem(); if(hand.isEmpty()) return "Yatırmak istediğin eşyayı eline al.";
             if(hand.is(Belediye.COIN)) {
                 long amount;
@@ -221,6 +241,7 @@ public final class Treasury {
             ItemStack source=vault.stock.get(slot);
             if(!fits(p,source)) return "Envanterinde eşyaya yer aç.";
             p.getInventory().add(source.copy());vault.stock.set(slot,ItemStack.EMPTY);data.setDirty();
+            refill(level,hall);
             return "Eşya kasadan alındı.";
         }
         if(!action.equals("treasuryTake")) return "Bilinmeyen kasa işlemi.";

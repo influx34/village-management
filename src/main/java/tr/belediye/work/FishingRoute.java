@@ -37,8 +37,13 @@ final class FishingRoute {
     // For a proposed excavation, test the escape from the chosen stance with that block removed.
     static FishingRoute plan(ServerLevel level,Villager v,Set<BlockPos> goals,BlockPos start,BlockPos excavated,
                              BlockPos lo,BlockPos hi) {
-        if(goals.isEmpty()) return null;
         if(goals.contains(start)) return new FishingRoute(List.of(start));
+        var path=walk(level,v,goals,start,excavated,lo,hi);
+        return path==null?null:waypoints(level,path);
+    }
+    static net.minecraft.world.level.pathfinder.Path walk(ServerLevel level,Villager v,Set<BlockPos> goals,
+            BlockPos start,BlockPos excavated,BlockPos lo,BlockPos hi){
+        if(goals.isEmpty()) return null;
         int distance=0,minX=start.getX(),minY=start.getY(),minZ=start.getZ(),maxX=minX,maxY=minY,maxZ=minZ;
         for(BlockPos goal:goals) {
             distance=Math.max(distance,(int)Math.ceil(Math.sqrt(start.distSqr(goal))));
@@ -61,8 +66,20 @@ final class FishingRoute {
         var region=new LoadedRegion(level,new BlockPos(minX,minY-margin,minZ),
                 new BlockPos(maxX,maxY+margin,maxZ),excavated);
         var original=v.getNavigation().getNodeEvaluator();
-        var evaluator=excavated==null ? new WalkNodeEvaluator() : new WalkNodeEvaluator() {
-            @Override public net.minecraft.world.level.pathfinder.Node getStart() { return getStartNode(start); }
+        var evaluator=new WalkNodeEvaluator() {
+            @Override public net.minecraft.world.level.pathfinder.Node getStart() {
+                if(excavated==null) return super.getStart();
+                return getStartNode(start);
+            }
+            // A series of individually legal drops can become one damaging fall.
+            // Use the same one-block height limit on the way down as on the way up.
+            @Override public int getNeighbors(net.minecraft.world.level.pathfinder.Node[] out,
+                                              net.minecraft.world.level.pathfinder.Node from) {
+                int n=super.getNeighbors(out,from);
+                int count=0;
+                for(int i=0;i<n;i++) if(out[i].y>=from.y-1) out[count++]=out[i];
+                return count;
+            }
         };
         evaluator.setCanPassDoors(original.canPassDoors());evaluator.setCanOpenDoors(original.canOpenDoors());
         evaluator.setCanFloat(original.canFloat());evaluator.setCanWalkOverFences(original.canWalkOverFences());
@@ -70,11 +87,21 @@ final class FishingRoute {
         // Vanilla caps walked path length as well as straight-line distance. Allow ordinary detours.
         var path=finder.findPath(region,v,goals,maxWalk,0,1F);
         if(path==null || !path.canReach() || path.getNodeCount()==0) return null;
+        return path;
+    }
+    private static FishingRoute waypoints(ServerLevel level,net.minecraft.world.level.pathfinder.Path path){
         List<BlockPos> stops=new ArrayList<>();
+        int lastStop=0;
         for(int i=0;i<path.getNodeCount();i++) {
             BlockPos node=path.getNodePos(i);
             if(!level.hasChunkAt(node)) return null;
-            if(i>0 && i%LEG==0 || i==path.getNodeCount()-1) stops.add(node);
+            // Give the villager's own navigation short waypoints on a descent
+            // so it cannot cut across the rim to reach a distant lower goal.
+            if(i-lastStop>=LEG || i==path.getNodeCount()-1 ||
+                    i-lastStop>=4 && node.getY()<path.getNodePos(lastStop).getY()) {
+                stops.add(node);
+                lastStop=i;
+            }
         }
         return new FishingRoute(stops);
     }
@@ -106,7 +133,8 @@ final class FishingRoute {
 
     BlockPos next(Villager v) {
         // The brain may round a corner just short of the center of an intermediate waypoint.
-        while(next<stops.size()-1 && v.blockPosition().distSqr(stops.get(next))<=2) next++;
+        while(next<stops.size()-1 && v.getY()<=stops.get(next).getY()+.1
+                && v.blockPosition().distSqr(stops.get(next))<=2) next++;
         return stops.get(next);
     }
 

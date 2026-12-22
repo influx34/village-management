@@ -27,7 +27,7 @@ public record Wire(ResourceLocation id, byte[] data) {
     private static Wire copy(ResourceLocation id,FriendlyByteBuf buf,boolean request) {
         Bounds bounds=(request ? REQUESTS : UPDATES).get(id);
         if(bounds==null || !bounds.accepts(buf.readableBytes()))
-            throw new DecoderException("Unexpected Village Management message");
+            throw new DecoderException("Unexpected VillageWake message");
         byte[] data=new byte[buf.readableBytes()];
         buf.readBytes(data);
         return new Wire(id,data);

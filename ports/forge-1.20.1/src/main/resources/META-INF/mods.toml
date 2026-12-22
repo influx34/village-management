@@ -3,20 +3,20 @@ loaderVersion="[47,48)"
 license="All Rights Reserved"
 
 [[mods]]
-modId="belediye"
+modId="villagewake"
 version="${portVersion}"
-displayName="Village Management"
+displayName="VillageWake"
 logoFile="assets/belediye/icon.png"
 description='''Manage seven village professions, pay for shifts and trade with villagers in a shared local economy. Includes English and Turkish menus.'''
 
-[[dependencies.belediye]]
+[[dependencies.villagewake]]
 modId="minecraft"
 mandatory=true
 versionRange="[1.20.1]"
 ordering="NONE"
 side="BOTH"
 
-[[dependencies.belediye]]
+[[dependencies.villagewake]]
 modId="forge"
 mandatory=true
 versionRange="[47.1,48)"

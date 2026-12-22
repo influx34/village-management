@@ -45,7 +45,7 @@ final class VillageProgress {
         int before = resident.currentXp;
         if (before >= MAX_XP) return false;
         int oldLevel = level(resident);
-        resident.currentXp = Math.min(MAX_XP,before + amount);
+        resident.currentXp = Math.min(MAX_XP,before + resident.life.experience(amount));
         data.setDirty();
         return level(resident) > oldLevel;
     }

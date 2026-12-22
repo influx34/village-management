@@ -48,9 +48,37 @@ public final class VillageService {
     private static final TicketType<UUID> RECALL_TICKET = TicketType.create("belediye_recall", UUID::compareTo, 200);
     record Recall(UUID buyer, String dim, ChunkPos chunk, String hall, BlockPos desk, long ends) {}
     private VillageService() {}
+    public record SignInfo(String name,int tier,int population){}
+    public static SignInfo signInfo(ServerLevel level,String hall){
+        var data=VillageData.get(level.getServer());
+        var journal=data.journals.get(hall);
+        if(journal==null)return new SignInfo("",1,0);
+        int count=0;
+        for(var r:data.residents.values())if(hall.equals(r.hall))count++;
+        return new SignInfo(journal.name(),journal.tier,journal.population(count));
+    }
 
     private static String dimension(ServerLevel level) { return level.dimension().location().toString(); }
     static String hallKey(ServerLevel level, BlockPos pos) { return Treasury.villageKey(level,pos); }
+    public static void placed(ServerPlayer player,BlockPos desk){
+        var data=VillageData.get(player.serverLevel().getServer());
+        VillageJournal.of(data,hallKey(player.serverLevel(),desk)).placed(data,player.getUUID());
+    }
+    public static boolean visitDesk(ServerPlayer player,BlockPos desk){
+        var level=player.serverLevel();
+        if(!level.getBlockState(desk).is(tr.belediye.Belediye.DESK))return false;
+        var data=VillageData.get(level.getServer());
+        return VillageJournal.of(data,hallKey(level,desk)).visit(data,player);
+    }
+    public static boolean needsName(ServerPlayer player,BlockPos desk){
+        var data=VillageData.get(player.serverLevel().getServer());
+        return VillageJournal.of(data,hallKey(player.serverLevel(),desk)).mayName(player);
+    }
+    public static boolean nameTown(ServerPlayer player,BlockPos desk,String identity,String value){
+        var data=VillageData.get(player.serverLevel().getServer());
+        var hall=hallKey(player.serverLevel(),desk);
+        return hall.equals(identity) && VillageJournal.of(data,hall).nameOnce(data,player,value);
+    }
     private static long now(MinecraftServer server) { return server.overworld().getGameTime(); }
     private static String residentName(Villager v,Resident saved) {
         if (WorkerEquipment.showingWarning(v,saved)) return saved.name;
@@ -60,11 +88,56 @@ public final class VillageService {
     }
 
     public static void nameChild(ServerLevel level,Villager first,Villager second,Villager child) {
-        if(child==null || first==second || child.hasCustomName())return;
+        if(child==null || first==second)return;
         var residents=VillageData.get(level.getServer()).residents;
         var a=residentName(first,residents.get(first.getUUID()));
         var b=residentName(second,residents.get(second.getUUID()));
-        child.setCustomName(Component.literal(VillagerNames.child(child.getUUID(),a,b)));
+        Resident parentA=residents.get(first.getUUID()),parentB=residents.get(second.getUUID());
+        var familyA=parentA==null?new Family(first.getUUID(),a):parentA.life.family;
+        var familyB=parentB==null?new Family(second.getUUID(),b):parentB.life.family;
+        if(!child.hasCustomName()) {
+            var names=new java.util.TreeSet<String>(String.CASE_INSENSITIVE_ORDER);
+            String hall=parentA!=null && !parentA.hall.isEmpty()?parentA.hall:parentB==null?"":parentB.hall;
+            for(var r:residents.values())if(r.hall.equals(hall)||r.life.descendant(first.getUUID())
+                    ||r.life.descendant(second.getUUID()))names.add(r.name);
+            boolean female=familyA.female;
+            child.setCustomName(Component.literal(VillagerNames.child(child.getUUID(),female?b:a,female?a:b,names)));
+        }
+        VillageLife.parentage(child,first.getUUID(),second.getUUID(),a+" + "+b,
+                Family.inherit(child.getUUID(),familyA.phenotype(first.getUUID()),familyB.phenotype(second.getUUID())),
+                VillageLife.inheritTrait(child.getUUID(),parentA==null?VillageLife.initialTrait(first.getUUID()):parentA.life.trait,
+                        parentB==null?VillageLife.initialTrait(second.getUUID()):parentB.life.trait));
+    }
+    public static void babyLoaded(ServerLevel level,Villager child) {
+        VillageLife.baby(level,child);
+    }
+    public static void appearance(ServerLevel level,Villager v) {
+        var data=VillageData.get(level.getServer());
+        var r=data.residents.get(v.getUUID());
+        if(r==null)return;
+        long today=VillageDawn.today(level.getServer());
+        r.life.syncChild(data,v,today);
+        Family.sync(v,r,today);
+    }
+    public static int wage(ServerLevel level,Villager v) {
+        var r=VillageData.get(level.getServer()).residents.get(v.getUUID());
+        return r==null?1800:r.life.wage();
+    }
+    public static int workDuration(ServerLevel level,Villager v,int duration) {
+        var data=VillageData.get(level.getServer());
+        var r=data.residents.get(v.getUUID());
+        if(r==null || r.hall.isEmpty())return duration;
+        var journal=VillageJournal.of(data,r.hall);
+        int bonus=r.life.speed()+2*journal.tier+journal.morale.speed();
+        return bonus==0?duration:Math.max(1,(duration*100+v.getRandom().nextInt(100+bonus))/(100+bonus));
+    }
+    public static void produced(ServerLevel level,Villager v,ItemStack stack) {
+        if(stack.isEmpty())return;
+        var data=VillageData.get(level.getServer());
+        var r=data.residents.get(v.getUUID());
+        if(r==null||r.hall.isEmpty())return;
+        VillageJournal.of(data,r.hall).items(VillagePrices.today(level.getServer()),"output",TradeCatalog.id(stack.getItem()),stack.getCount());
+        data.setDirty();
     }
     static ServerLevel level(MinecraftServer server, String dim) {
         ResourceLocation id = ResourceLocation.tryParse(dim);
@@ -78,13 +151,18 @@ public final class VillageService {
         if (!vanillaJob && villager.tickCount > 2 && villager.tickCount % 20 != 0) return;
         VillageData data = VillageData.get(level.getServer());
         Resident r = initialize(data, level, villager);
+        if(r.life.age>=VillageLife.LIFESPAN && r.life.retired && !r.hall.isEmpty() && VillageJournal.of(data,r.hall).aging) {
+            villager.kill();
+            return;
+        }
         ((ResidentOutfit)villager).belediye$setWealth(VillageEconomy.wealthStatus(r,villager));
         WorkerEquipment.tick(level,villager,r,data);
-        if(villager.tickCount%20==0) r.wishes.leisure(level,villager,r,data);
+        if(villager.tickCount%20==0 && (r.hall.isEmpty() || r.bed!=null)) r.wishes.leisure(level,villager,r,data);
         if (r.hall.isEmpty() && (villager.tickCount <= 2 || villager.tickCount % 100 == 0)) {
             BlockPos desk = Treasury.enrollmentDesk(level, villager.blockPosition(), REGISTRATION_RADIUS);
             if (desk != null) enroll(level, data, villager, r, desk);
         }
+        if(r.life.family.maternityLeave() || !r.hall.isEmpty() && r.bed==null)return;
         if(villager.tickCount%20==0 && !r.hall.isEmpty() && (r.role==Role.LIBRARIAN || r.role==Role.MERCHANT)
                 && serving(level,villager) && !villager.isTrading()
                 && !tr.belediye.work.WorkStatus.finishingPreviousShift(level,villager,r.role.id())
@@ -94,8 +172,7 @@ public final class VillageService {
         }
     }
     static boolean serving(ServerLevel level,Villager villager) {
-        long time=Math.floorMod(level.getDayTime(),24000L);
-        return (!level.dimensionType().hasSkyLight() || time<12000 || time>=23500)
+        return (!level.dimensionType().hasSkyLight() || !VillageDawn.restTime(level,0))
                 && !villager.isSleeping() && !villager.getBrain().isActive(Activity.PANIC)
                 && !villager.getBrain().isActive(Activity.HIDE) && !villager.getBrain().isActive(Activity.RAID)
                 && !villager.getBrain().hasMemoryValue(MemoryModuleType.NEAREST_HOSTILE);
@@ -103,7 +180,7 @@ public final class VillageService {
     public static void browseBooks(ServerPlayer player,Villager librarian) {
         var level=player.serverLevel();
         var resident=VillageData.get(level.getServer()).residents.get(librarian.getUUID());
-        if(resident!=null && resident.role==Role.LIBRARIAN && serving(level,librarian)
+        if(resident!=null && resident.bed!=null && !resident.life.family.maternityLeave() && resident.role==Role.LIBRARIAN && serving(level,librarian)
                 && player.distanceToSqr(librarian)<=64 && librarian.hasLineOfSight(player))
             tr.belediye.work.JobOperations.attendCustomer(librarian,player);
     }
@@ -137,6 +214,7 @@ public final class VillageService {
         String name = residentName(villager,r);
         if (r == null) {
             r = new Resident(villager.getUUID(), name, dimension(level), villager.blockPosition(), Role.fromVanilla(original));
+            r.life.family.newFounder=!villager.hasCustomName() && !villager.isBaby();
             if (r.role == Role.LIBRARIAN) {
                 for (MerchantOffer offer : villager.getOffers()) {
                     ItemStack item = offer.getResult();
@@ -147,6 +225,10 @@ public final class VillageService {
             }
             data.residents.put(r.id, r);
             data.setDirty();
+        }
+        if(r.life.baby) {
+            r.life.syncChild(data,villager,VillageDawn.today(level.getServer()));
+            if(r.life.baby)return r;
         }
         if (original != VillagerProfession.NITWIT) {
             villager.releasePoi(MemoryModuleType.JOB_SITE);
@@ -166,7 +248,12 @@ public final class VillageService {
         VillageEconomy.advance(data,r,VillageEconomy.day(level.getServer()));
         VillageEconomy.collectCarried(data,r,villager.getInventory());
         ((ResidentOutfit)villager).belediye$setOutfit(r.role.id());
+        Family.sync(villager,r,VillageDawn.today(level.getServer()));
         return r;
+    }
+    public static boolean onMaternityLeave(ServerLevel level,Villager villager) {
+        var resident=VillageData.get(level.getServer()).residents.get(villager.getUUID());
+        return resident!=null && resident.life.family.maternityLeave();
     }
     public static String roleId(ServerLevel level, Villager villager) {
         Resident r = VillageData.get(level.getServer()).residents.get(villager.getUUID());
@@ -210,6 +297,9 @@ public final class VillageService {
         Treasury.openEnrollment(level, desk);
         List<Villager> nearby = level.getEntitiesOfClass(Villager.class, new AABB(desk).inflate(REGISTRATION_RADIUS),
                 v -> v.isAlive() && !v.isBaby() && v.blockPosition().distSqr(desk) <= REGISTRATION_RADIUS * REGISTRATION_RADIUS);
+        // Count existing identities first. Anonymous newcomers then fill the smaller group.
+        nearby=new ArrayList<>(nearby);
+        nearby.sort(Comparator.comparing((Villager v)->!v.hasCustomName()).thenComparing(Villager::getUUID));
         for (Villager v : nearby) {
             Resident resident = initialize(data, level, v);
             if (resident.hall.isEmpty() && desk.equals(Treasury.enrollmentDesk(level, v.blockPosition(), REGISTRATION_RADIUS))) {
@@ -218,18 +308,29 @@ public final class VillageService {
         }
     }
     private static void enroll(ServerLevel level, VillageData data, Villager villager, Resident resident, BlockPos desk) {
-        VillageEconomy.register(data, resident, hallKey(level, desk), VillageEconomy.day(level.getServer()));
+        var hall=hallKey(level,desk);
+        Family.enrollFounder(data,resident,hall,villager.hasCustomName());
+        VillageEconomy.register(data, resident, hall, VillageEconomy.day(level.getServer()));
+        VillageJournal.of(data,hall).morale.start(data,VillageDawn.today(level.getServer()));
+        if(resident.life.last==Long.MIN_VALUE && !resident.life.baby && VillageJournal.of(data,hall).aging) {
+            resident.life.last=VillageDawn.today(level.getServer());
+            data.setDirty();
+        }
         if (!villager.hasCustomName()) villager.setCustomName(Component.literal(resident.name));
+        Family.sync(villager,resident,VillageDawn.today(level.getServer()));
     }
     private static List<Resident> roster(VillageData data, String hall) {
-        return data.residents.values().stream().filter(r -> r.hall.equals(hall))
+        return data.residents.values().stream().filter(r -> !r.life.baby && r.hall.equals(hall))
                 .sorted(Comparator.comparing((Resident r) -> r.name).thenComparing(r -> r.id)).toList();
     }
-    private static boolean idleMerchant(Resident r) { return r.role == Role.MERCHANT && r.order == null; }
-    private static String merchantQuote(Resident r,MinecraftServer server) {return r.id+"/"+VillageProgress.level(r)+"/"+VillagePrices.today(server);}
+    private static boolean idleMerchant(Resident r) { return r.role == Role.MERCHANT && r.order == null && r.bed!=null && !r.life.family.maternityLeave(); }
+    private static String merchantQuote(Resident r,MinecraftServer server) {return r.id+"/"+VillageProgress.level(r)+"/"+VillagePrices.today(server)+"/"+VillageData.get(server).market.revision(r.hall);}
     static void finish(VillageData data, Resident r, MinecraftServer server) {
         Order order = r.order;
-        if (order == null || !order.parcel.isEmpty() || now(server) < order.due) return;
+        if (order == null || !order.parcel.isEmpty()) return;
+        long tick=now(server);
+        if(order.syncLeave(r.life.family.maternityLeave() || (!r.hall.isEmpty() && r.bed==null),tick))data.setDirty();
+        if(order.frozenTicks>=0 || tick<order.due)return;
         Offer offer = TradeCatalog.orderDefinition(order.offer);
         order.parcel = MerchantParcel.create(server, r, offer.item());
         r.lastJob=order.quantity+" × "+offer.item().getDescriptionId()+" siparişini hazırladı.";
@@ -239,8 +340,10 @@ public final class VillageService {
         if (buyer != null) buyer.sendSystemMessage(VillageText.key("notice.ready",r.name,offer.item().getDescription()));
     }
     private static void residentFields(JsonObject out,Resident r,ServerLevel level,Villager villager) {
+        r.life.fields(out);
         out.addProperty("id", r.id.toString());
         out.addProperty("name", r.name);
+        out.addProperty("model",r.life.family.model(r));
         out.addProperty("wealth",VillageEconomy.wealthStatus(r,villager));
         out.addProperty("role", r.role.label);
         out.addProperty("roleId", r.role.id());
@@ -248,6 +351,8 @@ public final class VillageService {
         var current=WorkOverview.forResident(level,villager,r);
         out.addProperty("status",current.description()+(r.nextRole==Role.NONE?"":" · Sonraki meslek: "+r.nextRole.label));
         out.addProperty("registered", !r.hall.isEmpty());
+        out.addProperty("bed", r.bed==null?"":r.bed.head().toShortString());
+        if(r.life.baby)out.addProperty("adultIn",r.life.daysToAdult(VillageDawn.today(level.getServer())));
         out.addProperty("hasOrder",r.order != null);
         out.addProperty("queuedRoleId",r.nextRole == Role.NONE ? "" : r.nextRole.id());
         int rank = VillageProgress.level(r);
@@ -257,7 +362,7 @@ public final class VillageService {
             out.addProperty("merchantLevel",VillageProgress.level(r));
             out.addProperty("merchantBalance",r.wallet.cash.get(VillageEconomy.Coin.MINT));
             out.addProperty("merchantQuote",merchantQuote(r,level.getServer()));
-            if (r.order != null) out.addProperty("nextAvailableSeconds",Math.max(0,(r.order.due-now(level.getServer())+19)/20));
+            if (r.order != null) out.addProperty("nextAvailableSeconds",(r.order.remaining(now(level.getServer()))+19)/20);
         }
         int total = r.currentXp;
         int floor = VillageProgress.threshold(rank);
@@ -277,7 +382,7 @@ public final class VillageService {
         var fields=new JsonObject();
         if(r==null) return fields;
         residentFields(fields,r,level,v);
-        fields.addProperty("canCollect",r.order!=null && !r.order.parcel.isEmpty() && r.order.buyer.equals(player.getUUID()));
+        fields.addProperty("canCollect",!r.life.family.maternityLeave() && r.order!=null && !r.order.parcel.isEmpty() && r.order.buyer.equals(player.getUUID()));
         return fields;
     }
     private static JsonObject rosterEntry(ServerLevel level, Resident r) {
@@ -300,6 +405,9 @@ public final class VillageService {
         String hall = hallKey(level,desk);
         JsonObject out = new JsonObject();
         out.addProperty("view","hall");
+        out.addProperty("nameRequired",VillageJournal.of(data,hall).mayName(player));
+        out.addProperty("townId",hall);
+        out.addProperty("weddingGift",VillageEconomy.weddingGift());
         out.addProperty("title","Köy Belediyesi");
         JsonArray residents = new JsonArray(), roles = new JsonArray(), catalog = new JsonArray();
         for (Resident r : roster(data,hall)) residents.add(rosterEntry(level,r));
@@ -313,7 +421,28 @@ public final class VillageService {
         Set<String> discovered = data.discoveries.getOrDefault(hall, Set.of());
         discovered.stream().sorted().forEach(catalog::add);
         out.addProperty("exchangeRates",VillageEconomy.exchangeRates());
-        out.add("wishes",ResidentWishes.board(player,data,roster(data,hall))); out.add("roles",roles); out.add("residents",residents); out.add("catalog",catalog);
+        out.add("wishes",ResidentWishes.board(player,data,roster(data,hall)));
+        var all=data.residents.values().stream().filter(r->r.hall.equals(hall)).toList();
+        long familyDay=VillageDawn.today(level.getServer());
+        var journal=VillageJournal.of(data,hall);
+        out.add("managers",journal.managerRows());
+        var stats=journal.report(data,all,VillagePrices.today(level.getServer()),true);
+        stats.addProperty("upgradeWallet",tr.belediye.CoinItem.balance(player).toString());
+        var balance=data.treasuries.get(hall);
+        stats.addProperty("balance",balance==null?0:balance.get(VillageEconomy.Coin.MINT));
+        out.add("stats",stats);
+        var family=new JsonArray();
+        for(var person:all) {
+            var row=FamilyRecord.person(person);
+            person.life.family.describe(data,person,row,familyDay);
+            row.addProperty("jobIcon",person.life.baby?"minecraft:milk_bucket":person.life.retired?"minecraft:clock":
+                    person.role==VillageCatalog.Role.NONE?"minecraft:name_tag":VillageCatalog.key(person.role.icon));
+            ResidentBeds.describe(level,person,row);
+            family.add(row);
+        }
+        out.add("family",family);
+        out.add("roles",roles); out.add("residents",residents); out.add("catalog",catalog);
+        journal.archive.append(out);
         return out;
     }
     static JsonObject itemView(int slot, ItemStack stack) {
@@ -359,12 +488,13 @@ public final class VillageService {
                 if(unit!=offer.quote(1).price()) changes.addProperty(id,unit);
             }
             out.add("marketUnits",changes);
+            out.add("marketPressure",data.market.snapshot(r.hall,day));
             for(int i=0;i<r.stock.getContainerSize();i++){
                 var stack=r.stock.getItem(i);
                 if(!stack.isEmpty()) inventory.add(itemView(8+i,stack));
             }
         }
-        if (r.role == Role.LIBRARIAN) {
+        if (r.role == Role.LIBRARIAN && (r.hall.isEmpty() || r.bed!=null)) {
             Map<String,Book> imported = LibrarianCatalog.legacyOffers(r);
             int level = VillageProgress.level(r);
             int available=MarketPayment.available(player,tr.belediye.Belediye.COIN);
@@ -383,18 +513,73 @@ public final class VillageService {
                 books.add(row);
             }
         }
+        int slot=42;
+        for(var item:inventory)if(item.getAsJsonObject().has("slot"))slot=Math.max(slot,item.getAsJsonObject().get("slot").getAsInt()+1);
+        for(var stack:r.inherited)inventory.add(itemView(slot++,stack));
         out.add("inventory",inventory); out.add("books",books);
         out.addProperty("inventorySlots",36);
-        out.addProperty("canCollect",ready && r.order.buyer.equals(player.getUUID()));
+        out.addProperty("canCollect",!r.life.family.maternityLeave() && ready && r.order.buyer.equals(player.getUUID()));
+        // Keep private inventories out of every other villager's profile.
+        var family=new JsonArray();
+        var self=FamilyRecord.person(r);
+        long day=VillageDawn.today(server);
+        r.life.family.describe(data,r,self,day);
+        family.add(self);
+        if(!r.hall.isEmpty()){
+            int room=249000-out.toString().length()-self.toString().length();
+            for(var other:data.residents.values()){
+                if(r.id.equals(other.id)||!r.hall.equals(other.hall))continue;
+                var row=FamilyRecord.person(other);
+                other.life.family.describe(data,other,row,day);
+                row.remove("kin");
+                room-=row.toString().length()+1;
+                if(room<0){out.addProperty("historyLimited",true);break;}
+                family.add(row);
+            }
+        }
+        out.add("family",family);
+        if(!r.hall.isEmpty() && data.journals.containsKey(r.hall))data.journals.get(r.hall).archive.append(out);
         return out;
     }
 
+    /** Settings never create a desk session or accept an arbitrary hall key supplied by a client. */
+    public static JsonObject settings(ServerPlayer player,String target,String value) {
+        var out=new JsonObject();
+        var rows=new JsonArray();
+        out.add("settings",rows);
+        boolean allowed=player.isAlive() && !player.isSpectator() && VillageLife.canManage(player);
+        out.addProperty("allowed",allowed);
+        if(!allowed)return out;
+        var server=player.serverLevel().getServer();
+        var data=VillageData.get(server);
+        for(var level:server.getAllLevels()){
+            for(var entry:Treasury.installedDesks(level).entrySet()){
+                var hall=entry.getKey();
+                if(hall.equals(target) && ("on".equals(value)||"off".equals(value)))
+                    VillageLife.toggle(data,hall,"on".equals(value),VillageDawn.today(server));
+                var ledger=data.journals.get(hall);
+                var row=new JsonObject();
+                row.addProperty("id",hall);
+                row.addProperty("dimension",level.dimension().location().getPath());
+                row.addProperty("position",entry.getValue().toShortString());
+                row.addProperty("aging",ledger!=null && ledger.aging);
+                rows.add(row);
+            }
+        }
+        return out;
+    }
     public static String hallAction(ServerPlayer player, BlockPos desk, String action, String target, String value) {
         MinecraftServer server = player.serverLevel().getServer();
         VillageData data = VillageData.get(server);
         String hall = hallKey(player.serverLevel(), desk);
         registerNearby(player.serverLevel(), desk, data);
         if ("refresh".equals(action)) return "";
+        if ("upgrade".equals(action)) {
+            String message=target.startsWith(hall+"|") ? VillageJournal.of(data,hall).upgrade(data,hall,player,
+                    VillageDawn.today(server),target.substring(hall.length()+1),value) : "upgrade_changed";
+            if(!message.equals("upgraded"))player.sendSystemMessage(VillageText.key("town."+message));
+            return "";
+        }
         if ("sellWish".equals(action)) return ResidentWishes.deliver(player,data,roster(data,hall),target,value);
         if ("discover".equals(action)) {
             Set<String> unlocked = data.discoveries.computeIfAbsent(hall, key -> new HashSet<>());
@@ -415,11 +600,15 @@ public final class VillageService {
         try { r = data.residents.get(UUID.fromString(target)); }
         catch (IllegalArgumentException e) { return "Köylü seçimi geçersiz."; }
         if (r == null || !hall.equals(r.hall)) return "Bu köylü belediyeye kayıtlı değil.";
+        if (r.life.baby)return "Köylü henüz bebek.";
+        if ("marry".equals(action))return Family.marry(data,r,value,VillageDawn.today(server),player);
         if ("summon".equals(action)) return recall(data,player,desk,r);
+        if (r.life.retired)return "Bu köylü emekli.";
         Role previous = r.role;
         String result = ProfessionAssignment.request(data,r,player.getUUID(),action,value,
                 (role,fee) -> WorkerEquipment.reserve(data,r,player,role,fee));
         if (r.role != previous) {
+            if(data.returnedTools.containsKey(r.hall)) Treasury.collectReturns(server,r.hall);
             VillageEconomy.fundMerchant(data,r,VillageEconomy.day(server),true);
             tr.belediye.work.LaborService.professionChanged(server,r.id);
             ServerLevel world=level(server,r.dimension);
@@ -429,6 +618,8 @@ public final class VillageService {
         return result;
     }
     static String orderFrom(ServerPlayer player, Resident trader, String target, String value) {
+        if(trader.bed==null && !trader.hall.isEmpty())return tr.belediye.work.WorkStatus.NO_BED.description();
+        if(trader.life.family.maternityLeave())return tr.belediye.work.WorkStatus.MATERNITY.description();
         if(player.isSpectator()) return "Teslimat için oyuna katıl.";
         if (trader.role != Role.MERCHANT || trader.hall.isEmpty()) return "Köye kayıtlı bir tüccarla konuş.";
         if (!idleMerchant(trader)) return "Bu tüccarın devam eden bir siparişi var.";
@@ -449,7 +640,7 @@ public final class VillageService {
         try {
             // Clients predating the quantity selector ordered the entire advertised lot.
             if(requested.length==3)quantity=Integer.parseInt(requested[2]);
-            quote=offer.atUnit(data.market.unit(hall,offer,VillagePrices.today(server))).quote(quantity);
+            quote=VillagePrices.order(data.market.snapshot(hall,VillagePrices.today(server)),offer,quantity);
         } catch (IllegalArgumentException invalidQuantity) {
             return "Bu ürün için 1 ile "+offer.count()+" arasında bir adet seç.";
         }
@@ -464,6 +655,7 @@ public final class VillageService {
         tender.take(player);
         trader.order=order;
         trader.order.purchaseHall = hall;
+        data.market.purchase(order,offer,VillagePrices.today(server));
         data.working.add(trader.id);
         data.setDirty();
         return trader.name + " siparişini aldı.";
@@ -475,6 +667,10 @@ public final class VillageService {
         Resident r = initialize(data,player.serverLevel(),villager);
         finish(data,r,server);
         if ("refresh".equals(action)) return "";
+        if(!r.hall.isEmpty() && r.bed==null && ("collect".equals(action)||"buy".equals(action)))
+            return tr.belediye.work.WorkStatus.NO_BED.description();
+        if(r.life.family.maternityLeave() && ("collect".equals(action)||"buy".equals(action)))
+            return tr.belediye.work.WorkStatus.MATERNITY.description();
         if ("order".equals(action)) return orderFrom(player,r,target,value);
         if ("quickSell".equals(action)) return MerchantSales.sell(player,data,r,target,value);
         if ("gearRepair".equals(action) || "gearSwap".equals(action))
@@ -487,7 +683,7 @@ public final class VillageService {
             while(!parcel.isEmpty()) player.getInventory().add(parcel.split(parcel.getMaxStackSize()));
             r.lastJob=r.order.quantity+" × "+TradeCatalog.orderDefinition(r.order.offer).item().getDescriptionId()+" siparişini teslim etti.";
             if(!VillageEconomy.isMoneyExchange(r.order.parcel.getItem())) {
-                data.market.trade(r.order.purchaseHall,TradeCatalog.orderDefinition(r.order.offer),VillagePrices.today(server),r.order.quantity);
+                if(!r.order.priced)data.market.trade(r.order.purchaseHall,TradeCatalog.orderDefinition(r.order.offer),VillagePrices.today(server),r.order.quantity);
                 long netCoins = r.order.tender.settle(data,r,r.order.purchaseHall);
                 VillageProgress.creditDelivery(data,r,netCoins);
             }
@@ -495,6 +691,7 @@ public final class VillageService {
             tr.belediye.work.JobOperations.releaseFocus(villager);
             if (r.nextRole != Role.NONE) {
                 ProfessionAssignment.apply(data,r,r.nextRole);
+                if(data.returnedTools.containsKey(r.hall)) Treasury.collectReturns(server,r.hall);
                 VillageEconomy.fundMerchant(data,r,VillageEconomy.day(server),true);
                 ((ResidentOutfit)villager).belediye$setOutfit(r.role.id());
                 tr.belediye.work.LaborService.professionChanged(server,r.id);
@@ -589,14 +786,18 @@ public final class VillageService {
     public static void onDeath(Villager v) {
         if (!(v.level() instanceof ServerLevel level)) return;
         VillageData data = VillageData.get(level.getServer());
+        if(v.isBaby())VillageLife.baby(level,v);
         Resident r = data.residents.remove(v.getUUID());
-        if (r == null) return;
+        if(r==null)r=new Resident(v.getUUID(),residentName(v,null),dimension(level),v.blockPosition(),Role.fromVanilla(v.getVillagerData().getProfession()));
+        VillageLife.death(level.getServer(),data,r,v);
+        ResidentBeds.release(data,r);
         data.working.remove(r.id);
         refundEscrow(data,r);
         data.setDirty();
     }
     static void refundEscrow(VillageData data,Resident r) {
         if (r.order != null) {
+            data.market.cancel(r.order);
             r.order.tender.refund(data,r.order.buyer);
             r.order=null;
         }
@@ -609,6 +810,21 @@ public final class VillageService {
             r.nextRoleHall="";
         }
         data.setDirty();
+    }
+    /** Refills only vacant slots of the original hall. Remaining kits survive a full or packed vault. */
+    public static int refillTools(ServerLevel level,BlockPos desk,List<ItemStack> stock,Runnable markVaultDirty) {
+        var data=VillageData.get(level.getServer());
+        String key=hallKey(level,desk);
+        var tools=data.returnedTools.get(key);
+        if(tools==null)return 0;
+        for(int i=0;i<stock.size() && !tools.isEmpty();i++) {
+            if(!stock.get(i).isEmpty())continue;
+            stock.set(i,tools.removeFirst());
+            markVaultDirty.run();
+            data.setDirty();
+        }
+        if(tools.isEmpty())data.returnedTools.remove(key);
+        return tools.size();
     }
     public static void removeHall(ServerLevel level, BlockPos desk) {
         Treasury.deskRemoved(level, desk);
@@ -647,7 +863,14 @@ public final class VillageService {
     }
     public static void tick(MinecraftServer server) {
         VillageData data = VillageData.get(server);
+        long familyDay=VillageDawn.today(server);
+        Family.tick(server,data,familyDay);
+        if (data.observedFamilyDay!=familyDay) {
+            data.observedFamilyDay=familyDay;
+            VillageHappiness.dawn(server,data,familyDay);
+        }
         VillageEconomy.tick(server,data);
+        if(server.getTickCount()%200==0) ResidentWishes.exchange(server,data);
         if (!data.orderPurses.isEmpty()) {
             for (ServerPlayer player : server.getPlayerList().getPlayers()) returnLegacyCoins(data, player);
         }

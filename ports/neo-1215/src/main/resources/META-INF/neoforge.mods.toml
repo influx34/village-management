@@ -3,23 +3,23 @@ loaderVersion="[4,)"
 license="All Rights Reserved"
 
 [[mods]]
-modId="belediye"
+modId="villagewake"
 version="${portVersion}"
-displayName="Village Management"
+displayName="VillageWake"
 logoFile="assets/belediye/icon.png"
 description='''Manage seven village professions, pay for shifts and trade with villagers in a shared local economy. Includes English and Turkish menus.'''
 
 [[mixins]]
 config="belediye.mixins.json"
 
-[[dependencies.belediye]]
+[[dependencies.villagewake]]
 modId="minecraft"
 type="required"
 versionRange="[${target}]"
 ordering="NONE"
 side="BOTH"
 
-[[dependencies.belediye]]
+[[dependencies.villagewake]]
 modId="neoforge"
 type="required"
 versionRange="[${neo},)"

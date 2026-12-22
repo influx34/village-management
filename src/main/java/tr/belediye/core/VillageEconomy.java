@@ -67,6 +67,7 @@ public final class VillageEconomy {
     }
     public static String currencyLabel(Item item) { return Coin.of(item).label; }
     public static int copperValue(Item item) { return Coin.of(item).units; }
+    public static long weddingGift() { return 9L*Coin.GOLD.units; }
     static String exchangeRates() {
         return "Ödemeler madeni parayla yapılır. 1 bakır külçesi = 100 madeni para.";
     }
@@ -237,6 +238,8 @@ public final class VillageEconomy {
     private static void remitTax(VillageData data,Resident resident,String hall,Coin coin,long amount) {
         treasury(data,hall).add(coin,amount);
         data.taxLedger.credit(hall,resident,coin,amount);
+        long day=data.accountingDay==Long.MIN_VALUE?data.observedEconomyDay:data.accountingDay;
+        if(day!=Long.MIN_VALUE)VillageJournal.of(data,hall).add(day,"tax",amount*coin.units);
     }
     static void register(VillageData data,Resident r,String hall,long today) {
         if(hall.isEmpty() || !r.hall.isEmpty()) return;
@@ -268,6 +271,7 @@ public final class VillageEconomy {
         if(data.observedEconomyDay==today) return;
         data.observedEconomyDay=today;
         for(Resident r:data.residents.values()) {
+            if(r.life.baby)continue;
             advance(data,r,today);
             if(!r.hall.isEmpty()) r.wishes.daily(server.overworld(),data,r);
             else r.wishes.expire(data,r,server.overworld().getDayTime());
@@ -352,17 +356,26 @@ public final class VillageEconomy {
         return Set.copyOf(found);
     }
     public static boolean treasuryWithdraw(ServerLevel level,BlockPos desk,Item currency,long amount) {
-        if(amount<=0) return false;
-        VillageData data=VillageData.get(level.getServer());
+        var data=VillageData.get(level.getServer());
+        String hall=VillageService.hallKey(level,desk);
         Coin coin=Coin.of(currency);
-        Balances balance=data.treasuries.get(VillageService.hallKey(level,desk));
+        if(!treasuryWithdraw(data,hall,coin,amount))return false;
+        VillageJournal.of(data,hall).add(VillagePrices.today(level.getServer()),"withdraw",amount*coin.units);
+        return true;
+    }
+    static boolean treasuryWithdraw(VillageData data,String hall,Coin coin,long amount) {
+        if(amount<=0) return false;
+        Balances balance=data.treasuries.get(hall);
         if(balance==null || balance.get(coin)<amount) return false;
         balance.add(coin,-amount); data.setDirty(); return true;
     }
     public static void treasuryDeposit(ServerLevel level,BlockPos desk,Item currency,long amount) {
         if(amount<=0) throw new IllegalArgumentException("Deposit must be positive");
         VillageData data=VillageData.get(level.getServer());
-        treasury(data,VillageService.hallKey(level,desk)).add(Coin.of(currency),amount); data.setDirty();
+        String hall=VillageService.hallKey(level,desk);
+        Coin coin=Coin.of(currency);
+        treasury(data,hall).add(coin,amount); data.setDirty();
+        VillageJournal.of(data,hall).add(VillagePrices.today(level.getServer()),"deposit",amount*coin.units);
     }
     static String wealthStatus(Resident resident,Villager villager) {
         long value=0;

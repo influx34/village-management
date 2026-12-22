@@ -105,7 +105,7 @@ final class ResidentWishes {
             displaying=null;
         }
         if(r.order!=null || v.isTrading() || !VillageService.serving(level,v)
-                || !LaborService.hasFreeTime(level,v) || level.getDayTime()%24000>=11500) {
+                || !LaborService.hasFreeTime(level,v) || VillageDawn.clock(level)>=11500) {
             destination=null;
             return;
         }
@@ -135,7 +135,7 @@ final class ResidentWishes {
         var choices=GOODS.stream().filter(w->personal.getLong(VillageCatalog.key(w.item))>0).toList();
         if(choices.isEmpty()) return;
         Item item=choices.get(level.random.nextInt(choices.size())).item;
-        nextLeisure=now+1800+level.random.nextInt(1200); data.setDirty();
+        nextLeisure=now+(1800+level.random.nextInt(1200))/(r.life.trait==VillageLife.Trait.SOCIAL?2:1); data.setDirty();
         if(item==Items.MUSIC_DISC_CAT) {
             for(var pos:BlockPos.withinManhattan(v.blockPosition(),8,3,8)) {
                 if(level.hasChunkAt(pos) && level.getBlockEntity(pos) instanceof JukeboxBlockEntity box && box.getItem(0).isEmpty()) {
@@ -161,6 +161,20 @@ final class ResidentWishes {
         Want wish=active;
         return wish!=null && wish.coin==coin ? wish.price : 0;
     }
+    // These quantities are separate from the wallet, active request and protected savings.
+    int passGoods(java.util.List<Resident> heirs,int first) {
+        for(String key:new java.util.TreeSet<>(personal.getAllKeys())) {
+            long count=personal.getLong(key);
+            if(count<=0)continue;
+            for(int i=0;i<heirs.size();i++){
+                var other=heirs.get((first+i)%heirs.size()).wishes.personal;
+                long share=count/heirs.size()+(i<count%heirs.size()?1:0);
+                if(share>0)other.putLong(key,other.getLong(key)+share);
+            }
+            first=(int)((first+count%heirs.size())%heirs.size());
+        }
+        return first;
+    }
     void showGoods(JsonArray inventory) {
         for(var w:GOODS) {
             long amount=personal.getLong(VillageCatalog.key(w.item));
@@ -174,6 +188,7 @@ final class ResidentWishes {
     void expire(VillageData data,Resident r,long time) {
         Want w=active;
         if(w==null || time<expires) return;
+        if(!r.hall.isEmpty())VillageJournal.of(data,r.hall).add(Math.floorDiv(time,24000L),"missed",1);
         r.wallet.cash.add(w.coin,w.price);
         active=null; item=""; token=""; data.setDirty();
     }
@@ -247,7 +262,7 @@ final class ResidentWishes {
         if(w!=null) return w;
         if(occasionalAt==0) {occasionalAt=time+days(level,8,12); data.setDirty();}
         if(!scheduleStarted) {
-            next=Math.max(time,next)+days(level,2,4);
+            next=Math.max(time,next)+r.life.shoppingDelay(days(level,2,4));
             scheduleStarted=true; data.setDirty(); return null;
         }
         if(time<next) return null;
@@ -276,7 +291,8 @@ final class ResidentWishes {
         w=draw(w,w.price,allowance,level.random);
         r.wallet.cash.add(w.coin,-w.price);
         active=w; item=VillageCatalog.key(w.item); lastItem=item; token=UUID.randomUUID().toString();
-        expires=time+72000; next=expires+days(level,3,6); savingsOrder=!occasionalOrder; occasionalAt=expires+days(level,8,12); data.setDirty(); return w;
+        VillageJournal.of(data,r.hall).items(marketDay,"demand",TradeCatalog.id(w.item),w.count);
+        expires=time+72000; next=expires+r.life.shoppingDelay(days(level,3,6)); savingsOrder=!occasionalOrder; occasionalAt=expires+days(level,8,12); data.setDirty(); return w;
     }
     private static int held(ServerPlayer p,Want w) {
         int count=0;
@@ -328,16 +344,8 @@ final class ResidentWishes {
             var before=CoinItem.balance(p);
             edits.put(destination,CoinItem.creditedCopy(coinSlot>=0?inv.getItem(coinSlot):ItemStack.EMPTY,w.price));
             edits.forEach(inv::setItem);
-            state.personal.putLong(state.item,state.personal.getLong(state.item)+w.count);
-            if(state.savingsOrder) state.savings.add(w.coin,4L*w.price);
-            if(state.occasionalOrder) {
-                long excess=state.savings.get(w.coin)-r.wallet.cash.get(w.coin);
-                if(excess>0) state.savings.add(w.coin,-excess);
-            }
-            state.occasionalAt=p.serverLevel().getServer().overworld().getDayTime()+days(p.serverLevel(),8,12);
-            state.occasionalOrder=false; state.savingsOrder=false; state.scheduleStarted=true;
-            state.next=p.serverLevel().getServer().overworld().getDayTime()+days(p.serverLevel(),3,6);
-            state.active=null;state.item="";state.token="";data.setDirty();
+            state.complete(p.serverLevel(),data,r,w);
+            data.market.trade(r.hall,VillageCatalog.offer(TradeCatalog.id(w.item)),VillagePrices.today(p.serverLevel().getServer()),-w.count);
             inv.setChanged();
             var after=CoinItem.balance(p);
             org.slf4j.LoggerFactory.getLogger("belediye").info("Wish delivery {} seller={} item={} count={} reward={} balanceBefore={} balanceAfter={}",
@@ -345,5 +353,97 @@ final class ResidentWishes {
             return r.name+" teslim aldı. Ödül: "+w.price+" "+w.coin.label+" · Bakiyen: "+after;
         }
         return "Bu istek artık açık değil.";
+    }
+
+    private void complete(ServerLevel level,VillageData data,Resident r,Want w) {
+        long now=level.getServer().overworld().getDayTime();
+        change(w.item,w.count);
+        if(savingsOrder)savings.add(w.coin,4L*w.price);
+        if(occasionalOrder) {
+            long excess=savings.get(w.coin)-r.wallet.cash.get(w.coin);
+            if(excess>0)savings.add(w.coin,-excess);
+        }
+        occasionalAt=now+days(level,8,12);
+        occasionalOrder=false;savingsOrder=false;scheduleStarted=true;
+        next=now+r.life.shoppingDelay(days(level,3,6));
+        active=null;item="";token="";
+        VillageJournal.of(data,r.hall).add(Math.floorDiv(now,24000L),"filled",1);
+        data.setDirty();
+    }
+    // The board already holds the full reward. A player always has the first 24,000 ticks.
+    static void exchange(net.minecraft.server.MinecraftServer server,VillageData data) {
+        long now=server.overworld().getDayTime();
+        if(VillageDawn.clock(server.overworld())>=12000)return;
+        for(var group:VillageJournal.groups(data).values()) {
+            if(group.stream().noneMatch(r->r.wishes.available(now)))continue;
+            var present=new LinkedHashMap<Resident,Villager>();
+            for(var r:group) {
+                var level=VillageService.level(server,r.dimension);
+                if(r.bed!=null && !r.life.baby && level!=null && level.getEntity(r.id) instanceof Villager v && v.isAlive()
+                        && !v.isSleeping() && !v.isTrading() && VillageService.serving(level,v))present.put(r,v);
+            }
+            for(var buyer:present.keySet())if(buyer.wishes.available(now)) {
+                var nearby=new ArrayList<>(present.keySet());
+                nearby.removeIf(r->r==buyer || r.life.family.maternityLeave() || !r.dimension.equals(buyer.dimension));
+                Collections.shuffle(nearby);
+                nearby.sort(Comparator.comparingInt(r->r.life.trait==VillageLife.Trait.SOCIAL?0:1));
+                buyer.wishes.fillLocally(server,data,buyer,present,nearby);
+            }
+        }
+    }
+    private boolean available(long now) {
+        return active!=null && active.coin==Coin.MINT && now>=expires-48000 && now<expires;
+    }
+    private static int count(net.minecraft.world.Container bag,Item item) {
+        int n=0;
+        for(int i=0;i<bag.getContainerSize();i++) {
+            var stack=bag.getItem(i);
+            if(stack.is(item)&&!stack.hasTag())n+=stack.getCount();
+        }
+        return n;
+    }
+    private static void take(net.minecraft.world.Container bag,Want w) {
+        int left=w.count;
+        for(int i=0;left>0 && i<bag.getContainerSize();i++) {
+            var stack=bag.getItem(i);
+            if(stack.is(w.item)&&!stack.hasTag())left-=bag.removeItem(i,Math.min(left,stack.getCount())).getCount();
+        }
+        bag.setChanged();
+    }
+    private void fillLocally(net.minecraft.server.MinecraftServer server,VillageData data,Resident buyer,
+                             Map<Resident,Villager> present,List<Resident> nearby) {
+        Want w=active;
+        long day=VillagePrices.today(server);
+        Resident seller=null,broker=null;
+        net.minecraft.world.Container source=null;
+        long wholesale=Math.max(1,w.price*7L/10);
+        for(var r:nearby) {
+            if(r.role!=VillageCatalog.Role.MERCHANT)continue;
+            MerchantSales.openDay(data,r,day);
+            if(count(r.stock,w.item)>=w.count){seller=r;source=r.stock;broker=null;break;}
+            if(broker==null && r.wallet.cash.get(Coin.MINT)>=wholesale && wholesale<w.price)broker=r;
+        }
+        if(seller==null)for(var r:nearby) {
+            if(production(r.role)!=w.family || r==broker)continue;
+            var bag=present.get(r).getInventory();
+            // Never reach into player depots. Leave working supplies in the worker's hands.
+            int reserve=(r.role==VillageCatalog.Role.FARMER||r.role==VillageCatalog.Role.SHEPHERD)?4:0;
+            if(count(bag,w.item)>=w.count+reserve){seller=r;source=bag;break;}
+        }
+        if(seller==null)return;
+        take(source,w);
+        if(broker==null)VillageEconomy.receive(data,seller,Coin.MINT.item,w.price);
+        else {
+            broker.wallet.cash.add(Coin.MINT,-wholesale);
+            VillageEconomy.receive(data,seller,Coin.MINT.item,wholesale);
+            // Recover the merchant's advance and tax only the margin.
+            broker.wallet.cash.add(Coin.MINT,wholesale);
+            VillageEconomy.receive(data,broker,Coin.MINT.item,w.price-wholesale);
+        }
+        complete(server.overworld(),data,buyer,w);
+        var journal=VillageJournal.of(data,buyer.hall);
+        journal.add(day,"trades",1);
+        journal.event(day,"trade",seller.name+(broker==null?"":" → "+broker.name)+" → "+buyer.name,
+                w.count+" × "+TradeCatalog.id(w.item),w.price);
     }
 }

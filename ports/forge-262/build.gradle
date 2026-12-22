@@ -21,7 +21,7 @@ def common = file('../../src/main')
 def metadata = new groovy.json.JsonSlurper().parse(new File(common,'resources/fabric.mod.json'))
 group = 'tr.belediye'
 version = metadata.version
-base.archivesName = "belediye-forge-$target"
+base.archivesName = "villagewake-forge-$target"
 layout.buildDirectory.set(file("build/$target"))
 apply from: '../economy/quotes.gradle'
 apply from: "../${compat}/components.gradle"
@@ -55,11 +55,12 @@ new java.util.zip.ZipFile(client).withCloseable { z ->
     if(id && new groovy.json.JsonSlurper().parse(z.getInputStream(id)).id!=target) throw new GradleException("Wrong client for $target")
 }
 def clientClasses=tasks.register('clientClassesOnly', Jar) {
+    inputs.property('clientApiGeneration', 'renderpearl-26.3')
     archiveFileName = "client-api-${target}.jar"
     destinationDirectory = layout.buildDirectory.dir('compile-only')
     from(zipTree(client)) {
         include 'net/minecraft/client/**/*.class', 'com/mojang/blaze3d/**/*.class', 'com/mojang/realmsclient/**/*.class'
-        if (target == '26.4') include 'com/mojang/renderpearl/**/*.class'
+        include 'com/mojang/renderpearl/**/*.class'
     }
 }
 def vanilla = new File(libraries,"net/minecraft/server/$target/server-$target-unpacked.jar")
@@ -307,7 +308,7 @@ processResources {
     filesMatching('pack.mcmeta') {
         // Match Forge's bundled mod pack, which declares the data pack format.
         def format = ['26.2':[107,1],'26.3':[121,0],'26.4':[129,0]][target]
-        filter { line -> groovy.json.JsonOutput.toJson([pack:[min_format:format,max_format:format,description:"Village Management for Minecraft $target"]]) }
+        filter { line -> groovy.json.JsonOutput.toJson([pack:[min_format:format,max_format:format,description:"VillageWake for Minecraft $target"]]) }
     }
     filesMatching('META-INF/mods.toml') {
         expand(portVersion:project.version, target:target, major:major, nextMajor:major+1, loader:forgeVersion)

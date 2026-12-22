@@ -402,7 +402,7 @@ final class Quarry {
             return true;
         }
         BlockPos pos=v.blockPosition();
-        if(v.getY()>=Math.min(destination.getY(),s.hi.getY()+1)-.25) return false;
+        if(v.getY()>=destination.getY()-.25 || shaft && v.getY()>=s.hi.getY()+.75) return false;
         if(shaft) {
             int offset=Math.abs(pos.getX()-s.lo.getX())+Math.abs(pos.getZ()-s.lo.getZ());
             if(offset>1) return false;
@@ -415,7 +415,11 @@ final class Quarry {
         if(!shaft) {
             var entrance=tread(s.lo,s.hi,s.hi.getY());
             if(entrance==null) entrance=pos.atY(s.hi.getY());
-            var route=FishingRoute.quarry(level,v,QuarryStairs.rim(level,s,entrance),s.lo,s.hi);
+            var landing=QuarryStairs.landing(level,s,entrance);
+            if(v.getY()>=landing.top().getY()+.75) return false;
+            var route=FishingRoute.quarry(level,v,landing.exits(),s.lo,s.hi);
+            if(route==null && landing.top().getY()>s.hi.getY()
+                    && !QuarryStairs.ready(level,v,s,s.hi.getY()-1)) return true;
             if(route!=null) JobOperations.walkForWork(v,new net.minecraft.world.entity.ai.memory.WalkTarget(route.next(v),.65F,0),20);
             s.stairNotice=route==null?"Maden çıkışına yürünebilir merdiven arıyor.":"Merdivenden yüzeye çıkıyor.";
             return true;

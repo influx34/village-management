@@ -1,5 +1,7 @@
 // The vanilla catalog is selected at build time. Third-party products keep their own namespace.
 ext.useMerchantQuotes = { String target ->
+    project.apply from: '../economy/villagewake.gradle'
+    project.villageWakePort(target)
     def catalog = project.file("../economy/catalogs/" + target + ".properties")
     def rules = project.file("../economy/rules/" + target + ".tsv")
     def heat = project.file("../economy/heat/" + target + ".tsv")

@@ -45,7 +45,14 @@ final class ProfessionAssignment {
         if (resident.nextRolePayer != null && resident.nextRolePrice > 0) {
             VillageEconomy.receive(data,resident,Items.GOLD_INGOT,resident.nextRolePrice,resident.nextRoleHall);
         }
-        resident.currentXp = 0;
+        // Only a committed assignment changes happiness or releases the previous kit.
+        // Queued jobs still use their old kit until the merchant delivers the order.
+        if(!resident.hall.isEmpty() && chosen!=Role.NONE && chosen!=resident.role) {
+            if(resident.role==Role.NONE)VillageJournal.of(data,resident.hall).morale.change(
+                    data.observedFamilyDay==Long.MIN_VALUE?Math.max(0,data.accountingDay):data.observedFamilyDay,"job",resident.name,5);
+            resident.equipment.returnToHall(data,resident.hall);
+        }
+        resident.currentXp = 0; resident.life.xpRemainder=0;
         resident.xpCoinRemainder = 0;
         resident.role = chosen;
         resident.equipment = resident.reservedEquipment;

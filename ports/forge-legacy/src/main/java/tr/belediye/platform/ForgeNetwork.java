@@ -75,7 +75,7 @@ public final class ForgeNetwork {
             ResourceLocation id = ResourceLocation.tryParse(input.readUtf(32));
             Limits bounds = id == null ? null : routes.get(id);
             if (bounds == null || !bounds.accepts(input.readableBytes())) {
-                throw new DecoderException("Invalid Village Management packet");
+                throw new DecoderException("Invalid VillageWake packet");
             }
             if (routes == REQUESTS) {
                 // Reject malformed commands before they can reach the server tick.
@@ -85,7 +85,7 @@ public final class ForgeNetwork {
                     input.readVarInt();
                     input.readUUID();
                 }
-                if (input.isReadable()) throw new DecoderException("Trailing bytes in Village Management request");
+                if (input.isReadable()) throw new DecoderException("Trailing bytes in VillageWake request");
                 input.readerIndex(start);
             }
             return copy(id, input);

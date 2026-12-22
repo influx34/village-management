@@ -5,7 +5,7 @@ import static tr.belediye.client.VillageLabels.tr;
 import com.google.gson.JsonObject;
 import java.util.function.IntConsumer;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.Button;
+
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
@@ -44,8 +44,8 @@ final class OrderQuantityScreen extends Screen {
         for(int i=0;i<visible;i++) {
             int index=first+i;
             int value=(index+1)*step;
-            var b=Button.builder(Component.literal(Integer.toString(value)),ignored->choose(value))
-                    .bounds(left+1,top+1+i*ROW,size>visible?W-9:W-2,ROW).build();
+            var b=new DeskSkin.Key(left+1,top+1+i*ROW,size>visible?W-9:W-2,ROW,
+                    Integer.toString(value),()->choose(value),false);
             addRenderableWidget(b);
             if(index==cursor) setFocused(b);
         }
@@ -85,7 +85,11 @@ final class OrderQuantityScreen extends Screen {
         return super.mouseDragged(x,y,button,dx,dy);
     }
     @Override public boolean mouseReleased(double x,double y,int button) {
-        dragging=false;return super.mouseReleased(x,y,button);
+        dragging=false;
+        if(button==0&&getFocused() instanceof DeskSkin.Tile tile){
+            setDragging(false);tile.onRelease(x,y);return true;
+        }
+        return super.mouseReleased(x,y,button);
     }
     @Override public boolean keyPressed(int key,int scan,int mods) {
         int dest=switch(key) {

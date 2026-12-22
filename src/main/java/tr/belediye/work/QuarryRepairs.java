@@ -69,9 +69,17 @@ final class QuarryRepairs {
                 && pos.getZ()>=s.lo.getZ() && pos.getZ()<=s.hi.getZ();
     }
 
-    private static boolean free(ServerLevel l,Villager worker,BlockPos pos) {
+    static boolean free(ServerLevel l,Villager worker,BlockPos pos) {
         var box=new AABB(pos);
         return !box.intersects(worker.getBoundingBox()) && l.getEntities(worker,box,e->e.isAlive() && !e.isSpectator()).isEmpty();
+    }
+    static boolean canExtend(ServerLevel l,BlockPos pos) {
+        if(!dry(l,pos) || !dry(l,pos.above())) return false;
+        for(var d:Direction.Plane.HORIZONTAL) {
+            var n=pos.relative(d);
+            if(l.getBlockState(n).isFaceSturdy(l,n,d.getOpposite())) return true;
+        }
+        return false;
     }
 
     private static void working(WorkData.Shift s,String text,BlockPos pos) {

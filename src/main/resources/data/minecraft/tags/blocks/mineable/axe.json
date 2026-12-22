@@ -2,6 +2,7 @@
   "replace": false,
   "values": [
     "belediye:yonetim_masasi",
+    "belediye:koy_levhasi",
     "belediye:belediye_kasasi"
   ]
 }

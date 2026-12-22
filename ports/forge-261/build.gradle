@@ -21,7 +21,7 @@ def common = file('../../src/main')
 def metadata = new groovy.json.JsonSlurper().parse(new File(common,'resources/fabric.mod.json'))
 group = 'tr.belediye'
 version = metadata.version
-base.archivesName = "belediye-forge-$target"
+base.archivesName = "villagewake-forge-$target"
 layout.buildDirectory.set(file("build/$target"))
 apply from: '../economy/quotes.gradle'
 apply from: "../${compat}/components.gradle"
@@ -296,7 +296,7 @@ processResources {
     filesMatching('pack.mcmeta') {
         // Match Forge's bundled mod pack, which declares the data pack format.
         def format = [101,1]
-        filter { line -> groovy.json.JsonOutput.toJson([pack:[min_format:format,max_format:format,description:"Village Management for Minecraft $target"]]) }
+        filter { line -> groovy.json.JsonOutput.toJson([pack:[min_format:format,max_format:format,description:"VillageWake for Minecraft $target"]]) }
     }
     filesMatching('META-INF/mods.toml') {
         expand(portVersion:project.version, target:target, major:major, nextMajor:major+1, loader:forgeVersion)

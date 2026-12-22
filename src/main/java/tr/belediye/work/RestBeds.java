@@ -48,7 +48,7 @@ public final class RestBeds {
         return map!=null && map.getOrDefault(head,Long.MIN_VALUE)>level.getGameTime();
     }
 
-    static BlockPos foot(ServerLevel level,BlockPos head) {
+    public static BlockPos foot(ServerLevel level,BlockPos head) {
         if(!level.hasChunkAt(head)) return null;
         var state=level.getBlockState(head);
         if(!(state.getBlock() instanceof BedBlock) || state.getValue(BedBlock.PART)!=BedPart.HEAD) return null;
@@ -67,7 +67,7 @@ public final class RestBeds {
         return e.getSleepingPos().filter(p->p.equals(head) || p.equals(foot)).isPresent();
     }
 
-    static boolean sleeper(ServerLevel level,BlockPos head,BlockPos foot) {
+    public static boolean sleeper(ServerLevel level,BlockPos head,BlockPos foot) {
         for(var player:level.players()) if(sleepingHere(player,head,foot)) return true;
         return !level.getEntitiesOfClass(LivingEntity.class,new AABB(head).inflate(3),
                 e->sleepingHere(e,head,foot)).isEmpty() || VillageService.sleepingResident(level,head,foot)!=null;

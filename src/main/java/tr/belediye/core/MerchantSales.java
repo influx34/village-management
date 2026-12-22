@@ -31,17 +31,35 @@ final class MerchantSales {
     private static String selection(int slot,ItemStack stack) {
         return slot+":"+stack.getCount()+":"+Objects.hashCode(stack.getTag());
     }
-    private static String token(int slot, ItemStack stack,int unit,CraftMargins.Rate cap) {
-        return selection(slot,stack)+":"+unit+(cap==null?"":"~"+cap.token());
+    private static String token(int slot,ItemStack stack,long[] payments) {
+        return selection(slot,stack)+":"+java.util.Arrays.hashCode(payments);
+    }
+    static long[] payments(VillageData data,String hall,VillageCatalog.Offer offer,ItemStack stack,long day) {
+        int max=Math.min(stack.getCount(),offer.count());
+        long[] totals=new long[max+1];
+        String family=VillagePrices.family(offer.id());
+        int durability=stack.getMaxDamage(), left=durability-stack.getDamageValue();
+        // Every recipe input is non-increasing over this sale. If even the last unit's
+        // cheapest route covers the first payout, no intermediate cap can bind.
+        var floor=data.market.limit(hall,offer.id(),day,family,1-max);
+        boolean inspect=floor!=null && floor.payout(1,0,0)<data.market.unit(hall,offer,day)/2L+1;
+        for(int i=0;i<max;i++) {
+            int unit=saleUnit(data,hall,offer,stack,day,family,-i);
+            long amount=VillageCatalog.resalePayout(unit,1,left,durability);
+            var cap=!inspect?null:i==max-1?floor:data.market.limit(hall,offer.id(),day,family,-i);
+            if(cap!=null)amount=Math.min(amount,cap.payout(1,left,durability));
+            totals[i+1]=totals[i]+amount;
+        }
+        return totals;
     }
     // A filled water bottle, an empty brewing base and a healing potion share
     // one item ID. Use the actual contents for both the preview and payment.
-    private static int saleUnit(VillageData data,String hall,VillageCatalog.Offer offer,ItemStack stack,long day) {
-        int normal=data.market.unit(hall,offer,day);
+    private static int saleUnit(VillageData data,String hall,VillageCatalog.Offer offer,ItemStack stack,long day,String moving,int offset) {
+        int normal=data.market.shifted(hall,offer,day,moving,offset);
         if((stack.is(Items.POTION)||stack.is(Items.SPLASH_POTION)||stack.is(Items.LINGERING_POTION))
                 && PotionUtils.getMobEffects(stack).isEmpty()) {
-            int bottle=data.market.unit(hall,VillageCatalog.offer("glass_bottle"),day);
-            var bottleLimit=data.market.resaleLimit(hall,"glass_bottle",day);
+            int bottle=data.market.shifted(hall,VillageCatalog.offer("glass_bottle"),day,moving,offset);
+            var bottleLimit=data.market.limit(hall,"glass_bottle",day,moving,offset);
             if(bottleLimit!=null) bottle=Math.min(bottle,Math.toIntExact(2*bottleLimit.payout(1,0,0)));
             return Math.min(normal,bottle);
         }
@@ -54,6 +72,8 @@ final class MerchantSales {
         openDay(data,trader,day);
         Set<String> known=data.discoveries.getOrDefault(trader.hall,Set.of());
         var bag=player.getInventory().items;
+        record Line(String id,int amount,net.minecraft.nbt.CompoundTag tag) {}
+        var curves=new java.util.HashMap<Line,long[]>();
         for(int slot=0;slot<bag.size();slot++) {
             var stack=bag.get(slot);
             String id=TradeCatalog.id(stack.getItem());
@@ -63,13 +83,16 @@ final class MerchantSales {
             var row=new JsonObject();
             row.addProperty("id",id);
             VillageText.itemLabel(row,stack);
-            int unit=saleUnit(data,trader.hall,offer,stack,day);
-            var cap=data.market.resaleLimit(trader.hall,id,day);
-            row.addProperty("selection",token(slot,stack,unit,cap));
-            if(cap!=null) {
-                row.addProperty("capN",cap.numerator().toString());
-                row.addProperty("capD",cap.denominator().toString());
-            }
+            var line=new Line(id,stack.getCount(),stack.getTag());
+            long[] payments=curves.computeIfAbsent(line,k->payments(data,trader.hall,offer,stack,day));
+            row.addProperty("selection",token(slot,stack,payments));
+            var totals=new JsonArray();
+            for(long amount:payments) totals.add(amount);
+            row.add("totals",totals);
+            int unit=saleUnit(data,trader.hall,offer,stack,day,"",0);
+            int durability=stack.getMaxDamage();
+            if(payments[1]<VillageCatalog.resalePayout(unit,1,durability-stack.getDamageValue(),durability))
+                row.addProperty("capped",true);
             row.addProperty("room",space(trader,stack));
             row.addProperty("count",Math.min(stack.getCount(),offer.count()));
             row.addProperty("unit",unit);
@@ -83,6 +106,8 @@ final class MerchantSales {
     }
 
     static String sell(ServerPlayer player,VillageData data,VillageData.Resident trader,String id,String terms) {
+        if(trader.bed==null && !trader.hall.isEmpty())return tr.belediye.work.WorkStatus.NO_BED.description();
+        if(trader.life.family.maternityLeave())return tr.belediye.work.WorkStatus.MATERNITY.description();
         if(player.isSpectator()) return "Teslimat için oyuna katıl.";
         if(trader.role!=VillageCatalog.Role.MERCHANT || trader.hall.isEmpty()) return "Kayıtlı bir tüccarla konuş.";
         if(!data.discoveries.getOrDefault(trader.hall,Set.of()).contains(id)) return "Ürün henüz keşfedilmedi.";
@@ -98,14 +123,12 @@ final class MerchantSales {
         var stack=inv.items.get(slot);
         long day=VillagePrices.today(player.serverLevel().getServer());
         openDay(data,trader,day);
-        int unit=saleUnit(data,trader.hall,offer,stack,day);
-        var cap=data.market.resaleLimit(trader.hall,id,day);
+        if(!stack.is(offer.item())) return "Envanter veya fiyat değişti. Ürünü tekrar seç.";
+        long[] payments=payments(data,trader.hall,offer,stack,day);
         if(!stack.is(offer.item()) || quantity<1 || quantity>Math.min(stack.getCount(),offer.count())
-                || !terms.equals(token(slot,stack,unit,cap)+":"+quantity)) return "Envanter veya fiyat değişti. Ürünü tekrar seç.";
+                || !terms.equals(token(slot,stack,payments)+":"+quantity)) return "Envanter veya fiyat değişti. Ürünü tekrar seç.";
         if(space(trader,stack)<quantity) return "Envanterimde bu kadar yer yok. Yarın tekrar gel.";
-        int durability=stack.getMaxDamage();
-        long payout=VillageCatalog.resalePayout(unit,quantity,durability-stack.getDamageValue(),durability);
-        if(cap!=null) payout=Math.min(payout,cap.payout(quantity,durability-stack.getDamageValue(),durability));
+        long payout=payments[quantity];
         if(payout<1) return "Satış bedeli 1 madeni paranın altında.";
         long funds=trader.wallet.cash.get(VillageEconomy.Coin.MINT);
         if(funds==0 || funds<payout) return "Param yetmiyor. Bakiyem: "+funds+" madeni para.";

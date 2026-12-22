@@ -15,7 +15,7 @@ import net.minecraftforge.registries.RegisterEvent;
 import tr.belediye.platform.ForgeEvents;
 import tr.belediye.platform.ForgeNetwork;
 
-@Mod("belediye")
+@Mod("villagewake")
 public final class ForgeBootstrap {
     public ForgeBootstrap() {
         var bus = FMLJavaModLoadingContext.get().getModEventBus();
@@ -28,33 +28,40 @@ public final class ForgeBootstrap {
 
     private static void register(RegisterEvent event) {
         var desk = Belediye.id("yonetim_masasi");
+        var sign = Belediye.id("koy_levhasi");
         var chest = Belediye.id("belediye_kasasi");
         event.register(Registries.BLOCK, registry -> {
             Belediye.DESK = new ManagementDesk();
+            Belediye.SIGN = new VillageSign();
             Belediye.TREASURY = new TreasuryChest();
             registry.register(desk, Belediye.DESK);
+            registry.register(sign, Belediye.SIGN);
             registry.register(chest, Belediye.TREASURY);
         });
         event.register(Registries.ITEM, registry -> {
             Belediye.COIN = new CoinItem();
             registry.register(Belediye.id("madeni_para"), Belediye.COIN);
             registry.register(desk, new BlockItem(Belediye.DESK, new Item.Properties()));
+            registry.register(sign, new BlockItem(Belediye.SIGN, new Item.Properties()));
             registry.register(chest, new BlockItem(Belediye.TREASURY, new Item.Properties()));
         });
         event.register(Registries.BLOCK_ENTITY_TYPE, registry -> {
             Belediye.DESK_ENTITY = BlockEntityType.Builder.of(DeskEntity::new, Belediye.DESK).build(null);
+            Belediye.SIGN_ENTITY = BlockEntityType.Builder.of(VillageSignEntity::new, Belediye.SIGN).build(null);
             registry.register(desk, Belediye.DESK_ENTITY);
+            registry.register(sign, Belediye.SIGN_ENTITY);
         });
     }
 
     private static void creativeTab(BuildCreativeModeTabContentsEvent event) {
         if (event.getTabKey().equals(CreativeModeTabs.FUNCTIONAL_BLOCKS)) {
             event.accept(Belediye.DESK);
+            event.accept(Belediye.SIGN);
             event.accept(Belediye.COIN);
         }
     }
 
-    @Mod.EventBusSubscriber(modid = "belediye", bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
+    @Mod.EventBusSubscriber(modid = "villagewake", bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
     public static final class Client {
         @SubscribeEvent
         public static void setup(FMLClientSetupEvent event) {

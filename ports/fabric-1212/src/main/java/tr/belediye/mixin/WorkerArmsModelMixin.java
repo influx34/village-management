@@ -24,6 +24,7 @@ abstract class WorkerArmsModelMixin {
     private void belediye$foldedArms(VillagerRenderState state, CallbackInfo ci) {
         var visual=WorkerVisual.at(state);
         var root=((VillagerModel)(Object)this).root();
+        root.visible=visual==null || !tr.belediye.client.FamilyModel.active(visual.appearance());
         if (visual==null || !visual.working() || !root.hasChild("arms")) return;
         ModelPart folded=root.getChild("arms");
         if (folded.visible) {

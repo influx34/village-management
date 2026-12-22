@@ -28,9 +28,9 @@ public final class WorkOverview {
             if (!person.hall.equals(hall)) continue;
             var world = VillageService.level(level.getServer(), person.dimension);
             Villager v = world != null && world.getEntity(person.id) instanceof Villager found ? found : null;
-            if (v != null && (!v.isAlive() || v.isBaby())) continue;
+            if (v!=null && !v.isAlive() || person.life.baby && person.bed!=null)continue;
             WorkStatus status=forResident(level,v,person);
-            var ores = person.role == Role.MINER && world != null
+            var ores = person.role == Role.MINER && world != null && !person.life.family.maternityLeave()
                     ? OreFindings.forMiner(world, person.id, person.equipment.primary) : new JsonArray();
             var row = new Row(person, status, v != null, ores);
             rows.add(row);
@@ -72,6 +72,9 @@ public final class WorkOverview {
     }
 
     static WorkStatus forResident(ServerLevel level,Villager v,Resident r) {
+        if(r.life.family.maternityLeave())return WorkStatus.MATERNITY;
+        if(!r.hall.isEmpty() && r.bed==null)return r.farmShelter?WorkStatus.SHELTER:r.deskBlocked?WorkStatus.DESK_ROUTE:WorkStatus.NO_BED;
+        if(v!=null && tr.belediye.work.NightRest.unreachable(level,v))return WorkStatus.BED_ROUTE;
         if(r.order!=null) VillageService.finish(VillageData.get(level.getServer()),r,level.getServer());
         // The order timer follows server time even where villagers cannot physically perform actions.
         if(r.role==Role.MERCHANT && r.order!=null && (v==null || v.level()==level && !level.isPositionEntityTicking(v.blockPosition()))) {
@@ -110,7 +113,7 @@ public final class WorkOverview {
         return r.order.quantity + " × " + TradeCatalog.orderDefinition(r.order.offer).item().getDescriptionId();
     }
     private static WorkStatus preparingOrder(ServerLevel level,Resident r) {
-        long remaining=Math.max(0,r.order.due-level.getServer().overworld().getGameTime());
+        long remaining=r.order.remaining(level.getServer().overworld().getGameTime());
         long seconds=(remaining+19)/20;
         return WorkStatus.active("working",orderLabel(r)+" siparişini hazırlamak · "+seconds/60+" dk "+seconds%60+" sn");
     }

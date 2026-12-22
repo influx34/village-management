@@ -33,6 +33,20 @@ import tr.belediye.work.LaborService;
 abstract class VillagerMixin extends AbstractVillager implements ResidentOutfit {
     protected VillagerMixin(EntityType<? extends AbstractVillager> type,Level level) {super(type,level);}
 
+    @Inject(method="canBreed",at=@At("HEAD"),cancellable=true)
+    private void belediye$marriageOnly(CallbackInfoReturnable<Boolean> result) {
+        if(level() instanceof net.minecraft.server.level.ServerLevel world &&
+                VillageService.isRegistered(world,(Villager)(Object)this))result.setReturnValue(false);
+    }
+    @Unique private static final EntityDataAccessor<Integer> BELEDIYE_APPEARANCE=SynchedEntityData.defineId(Villager.class,EntityDataSerializers.INT);
+    public int belediye$appearance(){return getEntityData().get(BELEDIYE_APPEARANCE);}
+    public void belediye$setAppearance(int value){getEntityData().set(BELEDIYE_APPEARANCE,value);}
+
+    @Inject(method="getBreedOffspring(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/AgeableMob;)Lnet/minecraft/world/entity/npc/Villager;",at=@At("HEAD"),cancellable=true)
+    private void belediye$protectedCouple(net.minecraft.server.level.ServerLevel level,net.minecraft.world.entity.AgeableMob mate,CallbackInfoReturnable<Villager> result){
+        if(mate instanceof Villager other && (VillageService.isRegistered(level,(Villager)(Object)this)
+                || VillageService.isRegistered(level,other)))result.setReturnValue(null);
+    }
     @Inject(method="getBreedOffspring(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/AgeableMob;)Lnet/minecraft/world/entity/npc/Villager;", at=@At("RETURN"))
     private void belediye$inheritSurname(net.minecraft.server.level.ServerLevel level, net.minecraft.world.entity.AgeableMob mate,
                                          CallbackInfoReturnable<Villager> result) {
@@ -46,6 +60,8 @@ abstract class VillagerMixin extends AbstractVillager implements ResidentOutfit 
     @Unique
     private static final EntityDataAccessor<Long> BELEDIYE_WORK_SWING=SynchedEntityData.defineId(Villager.class,EntityDataSerializers.LONG);
     @Unique private static final EntityDataAccessor<String> BELEDIYE_WEALTH=SynchedEntityData.defineId(Villager.class,EntityDataSerializers.STRING);
+    // -1 = no managed birthday, 0 = grown. Keep existing synced IDs in order.
+    @Unique private static final EntityDataAccessor<Integer> BELEDIYE_GROWTH_DAYS=SynchedEntityData.defineId(Villager.class,EntityDataSerializers.INT);
     @Unique private boolean belediye$advancingWorkSwing;
 
     @Inject(method="defineSynchedData",at=@At("TAIL"))
@@ -54,7 +70,11 @@ abstract class VillagerMixin extends AbstractVillager implements ResidentOutfit 
         getEntityData().define(BELEDIYE_WEALTH,"Fakir");
         getEntityData().define(BELEDIYE_WORK_ITEM,ItemStack.EMPTY);
         getEntityData().define(BELEDIYE_WORK_SWING,-1L);
+        getEntityData().define(BELEDIYE_APPEARANCE,-1);
+        getEntityData().define(BELEDIYE_GROWTH_DAYS,-1);
     }
+    public int belediye$growthDays() {return getEntityData().get(BELEDIYE_GROWTH_DAYS);}
+    public void belediye$setGrowthDays(int days) {getEntityData().set(BELEDIYE_GROWTH_DAYS,days);}
     public String belediye$wealth() {return getEntityData().get(BELEDIYE_WEALTH);}
     public void belediye$setWealth(String label) {getEntityData().set(BELEDIYE_WEALTH,label);}
     public String belediye$outfit() {return ((Villager)(Object)this).getEntityData().get(BELEDIYE_OUTFIT);}
@@ -78,10 +98,13 @@ abstract class VillagerMixin extends AbstractVillager implements ResidentOutfit 
     private void belediye$saveReadOnlyPurse(CompoundTag tag,CallbackInfo callback) {
         VillageEconomy.writePurseSnapshot((Villager)(Object)this,tag);
     }
-    @Inject(method = "customServerAiStep", at = @At("HEAD"))
+    @Inject(method = "customServerAiStep", at = @At("HEAD"),cancellable=true)
     private void belediye$updateOccupation(CallbackInfo info) {
         Villager v=(Villager)(Object)this;
         VillageService.tickVillager(v);
+        if(tr.belediye.core.ResidentBeds.waitAtDesk(v)){info.cancel();return;}
+        if(v.level() instanceof net.minecraft.server.level.ServerLevel level)
+            tr.belediye.work.NightRest.syncSchedule(level,v);
         LaborService.tickVillager(v);
         if (v.level() instanceof net.minecraft.server.level.ServerLevel level)
             tr.belediye.work.NightRest.tick(level,v);
@@ -96,15 +119,17 @@ abstract class VillagerMixin extends AbstractVillager implements ResidentOutfit 
     @Inject(method="startSleeping",at=@At("HEAD"),cancellable=true)
     private void belediye$letPlayerUseBed(net.minecraft.core.BlockPos bed,CallbackInfo info) {
         if(level() instanceof net.minecraft.server.level.ServerLevel level
-                && tr.belediye.work.RestBeds.reservedForPlayer(level,bed)
-                && VillageService.isRegistered(level,(Villager)(Object)this)) info.cancel();
+                && (!tr.belediye.core.ResidentBeds.maySleep(level,(Villager)(Object)this,bed)
+                || tr.belediye.work.RestBeds.reservedForPlayer(level,bed)
+                && VillageService.isRegistered(level,(Villager)(Object)this))) info.cancel();
     }
 
     @Inject(method = "mobInteract", at = @At("HEAD"), cancellable = true)
     private void belediye$inspectResident(Player player, InteractionHand hand,
                                            CallbackInfoReturnable<InteractionResult> info) {
         Villager resident = (Villager)(Object)this;
-        if (resident.isBaby()) return;
+        if(resident.isBaby() && resident.level() instanceof net.minecraft.server.level.ServerLevel world
+                && !VillageService.isRegistered(world,resident))return;
         var held = player.getItemInHand(hand);
         if (player.isSecondaryUseActive() || held.is(Items.NAME_TAG) || held.getItem() instanceof SpawnEggItem) {
             info.setReturnValue(InteractionResult.PASS);
@@ -118,15 +143,17 @@ abstract class VillagerMixin extends AbstractVillager implements ResidentOutfit 
         }
     }
 
+    @Unique private boolean belediye$reportedDeath;
     @Inject(method = "die", at = @At("HEAD"))
     private void belediye$removeResident(DamageSource source, CallbackInfo info) {
         Villager v = (Villager)(Object)this;
-        if (!v.level().isClientSide) {
+        if (!v.level().isClientSide && !belediye$reportedDeath) {
+            belediye$reportedDeath=true;
+            VillageService.onDeath(v);
             v.getInventory().clearContent();
             for (EquipmentSlot slot : EquipmentSlot.values()) {
                 if (!v.getItemBySlot(slot).isEmpty()) v.setItemSlot(slot, ItemStack.EMPTY);
             }
-            VillageService.onDeath(v);
             LaborService.onDeath(v);
         }
     }

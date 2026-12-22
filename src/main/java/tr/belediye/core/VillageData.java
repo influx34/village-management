@@ -25,28 +25,45 @@ import tr.belediye.core.VillageCatalog.Role;
 final class VillageData extends SavedData {
     static final String KEY = "belediye_village";
     final Map<UUID, Resident> residents = new LinkedHashMap<>();
+    final Map<ResidentBeds.Address,UUID> bedOwners=new HashMap<>();
     final Map<String, Set<String>> discoveries = new HashMap<>();
     final Map<UUID, List<ItemStack>> refunds = new HashMap<>();
+    // Indexed by the permanent hall key, including when a desk is being carried.
+    final Map<String,java.util.Deque<ItemStack>> returnedTools=new HashMap<>();
     final Map<UUID,VillageEconomy.Balances> orderPurses = new HashMap<>();
     final Set<UUID> working = new HashSet<>();
+    final Map<String,VillageJournal> journals=new HashMap<>();
     final VillagePrices market=new VillagePrices();
     final Map<UUID, VillageService.Recall> recalls = new HashMap<>();
     final Map<String,VillageEconomy.Balances> treasuries = new HashMap<>();
     final VillageTaxLedger taxLedger = new VillageTaxLedger();
     long observedEconomyDay = Long.MIN_VALUE;
+    long observedFamilyDay = Long.MIN_VALUE;
+    long accountingDay = Long.MIN_VALUE;
 
     static VillageData get(MinecraftServer server) {
-        return server.overworld().getDataStorage().computeIfAbsent(VillageData::load, VillageData::new, KEY);
+        var data=server.overworld().getDataStorage().computeIfAbsent(VillageData::load, VillageData::new, KEY);
+        data.accountingDay=VillagePrices.today(server);
+        return data;
     }
     static final class Resident {
         final UUID id;
+        final VillageLife life;
         String name, dimension, hall = "", lastJob = "";
         BlockPos lastPos;
+        ResidentBeds.Address bed;
+        boolean bedWarned,waiting;
+        transient BlockPos waitingSpot;
+        transient long nextDeskRoute;
+        transient boolean deskBlocked;
+        transient boolean farmShelter;
+        transient long shelterReview;
         Role role, nextRole = Role.NONE;
         UUID nextRolePayer;
         int nextRolePrice;
         String nextRoleHall = "";
         final ResidentWishes wishes = new ResidentWishes();
+        final List<ItemStack> inherited = new ArrayList<>();
         final net.minecraft.world.SimpleContainer stock=new net.minecraft.world.SimpleContainer(27);
         long stockDay=Long.MIN_VALUE;
         final VillageEconomy.Wallet wallet = new VillageEconomy.Wallet();
@@ -60,18 +77,30 @@ final class VillageData extends SavedData {
         int xpCoinRemainder;
         Order order;
         Resident(UUID id, String name, String dim, BlockPos pos, Role role) {
-            this.id = id; this.name = name; this.dimension = dim; this.lastPos = pos.immutable(); this.role = role;
+            this.id = id; this.life=new VillageLife(id,name); this.name = name; this.dimension = dim; this.lastPos = pos.immutable(); this.role = role;
         }
     }
     record Book(String name, int price, ItemStack stack) {}
     static final class Order {
         final String offer;
         final UUID buyer;
-        final long due;
+        long due;
+        // World days may skip while the merchant's preparation clock runs in game ticks.
+        long frozenTicks=-1;
+        long remaining(long now){return frozenTicks>=0?frozenTicks:Math.max(0,due-now);}
+        boolean syncLeave(boolean leave,long now) {
+            if(leave==(frozenTicks>=0))return false;
+            if(leave) frozenTicks=remaining(now);
+            else {due=now+frozenTicks;frozenTicks=-1;}
+            return true;
+        }
         final Item paidItem;
         final int paidAmount;
         final MarketPayment tender;
         int quantity;
+        boolean priced;
+        int impact;
+        long priceDay;
         String purchaseHall = "";
         ItemStack parcel = ItemStack.EMPTY;
         Order(String offer, UUID buyer, long due) {
@@ -91,10 +120,23 @@ final class VillageData extends SavedData {
 
     @Override public CompoundTag save(CompoundTag root) {
         root.put("MarketPrices",market.save());
+        var records=new CompoundTag();
+        journals.forEach((hall,ledger)->records.put(hall,ledger.save()));
+        root.put("Journals",records);
         ListTag people = new ListTag();
         for (Resident resident : residents.values()) {
             CompoundTag n = new CompoundTag();
             n.putUUID("Id", resident.id);
+            n.put("Life",resident.life.save());
+            if(resident.bed!=null){
+                n.putString("BedWorld",resident.bed.world());
+                n.putLong("BedHead",resident.bed.head().asLong());
+            }
+            if(!resident.inherited.isEmpty()){
+                var items=new ListTag();
+                for(var stack:resident.inherited)items.add(stack.save(new CompoundTag()));
+                n.put("Inherited",items);
+            }
             n.putString("Name", resident.name);
             n.putString("Dim", resident.dimension);
             n.putLong("Pos", resident.lastPos.asLong());
@@ -138,10 +180,13 @@ final class VillageData extends SavedData {
                 o.putString("Offer", order.offer);
                 o.putUUID("Buyer", order.buyer);
                 o.putLong("Due", order.due);
+                if(order.frozenTicks>=0)o.putLong("MaternityTicks",order.frozenTicks);
                 o.putString("PaidItem",VillageCatalog.key(order.paidItem));
                 o.putInt("PaidAmount",order.paidAmount);
                 o.put("PhysicalTender",order.tender.save());
                 o.putInt("Quantity",order.quantity);
+                o.putBoolean("Priced",order.priced);
+                o.putInt("Impact",order.impact);o.putLong("PriceDay",order.priceDay);
                 o.putString("PurchaseHall",order.purchaseHall);
                 if (!order.parcel.isEmpty()) o.put("Parcel", order.parcel.save(new CompoundTag()));
                 n.put("Order", o);
@@ -167,6 +212,13 @@ final class VillageData extends SavedData {
             debts.put(buyer.toString(), list);
         });
         root.put("Refunds", debts);
+        var returns=new CompoundTag();
+        returnedTools.forEach((hall,items)->{
+            var stacks=new ListTag();
+            for(var stack:items)stacks.add(stack.save(new CompoundTag()));
+            returns.put(hall,stacks);
+        });
+        root.put("ReturnedTools",returns);
         CompoundTag purses=new CompoundTag();
         orderPurses.forEach((buyer,coins)->purses.put(buyer.toString(),coins.save()));
         root.put("OrderPurses",purses);
@@ -176,12 +228,31 @@ final class VillageData extends SavedData {
     static VillageData load(CompoundTag root) {
         VillageData data = new VillageData();
         data.market.load(root);
+        var returns=root.getCompound("ReturnedTools");
+        for(String hall:returns.getAllKeys()) {
+            for(Tag raw:returns.getList(hall,Tag.TAG_COMPOUND)) {
+                var stack=ItemStack.of((CompoundTag)raw);
+                if(!stack.isEmpty())data.returnedTools.computeIfAbsent(hall,k->new java.util.ArrayDeque<>()).add(stack);
+            }
+        }
+        var records=root.getCompound("Journals");
+        for(String hall:records.getAllKeys())data.journals.put(hall,VillageJournal.load(records.getCompound(hall)));
         for (Tag raw : root.getList("Residents", Tag.TAG_COMPOUND)) {
             CompoundTag n = (CompoundTag)raw;
             if (!n.hasUUID("Id")) continue;
             Resident r = new Resident(n.getUUID("Id"), n.getString("Name"), n.getString("Dim"),
                     BlockPos.of(n.getLong("Pos")), Role.from(n.getString("Role")));
             r.hall = n.getString("Hall");
+            r.life.read(n.getCompound("Life"));
+            // Restore the old profession of early retirees without recharging assignment fees.
+            if(r.life.retired && !r.life.elder()){
+                if(r.role==Role.NONE)r.role=Role.from(r.life.former);
+                r.life.retired=false;r.life.former="";
+            }
+            for(Tag item:n.getList("Inherited",Tag.TAG_COMPOUND)){
+                var stack=ItemStack.of((CompoundTag)item);
+                if(!stack.isEmpty())r.inherited.add(stack);
+            }
             r.lastJob=n.getString("LastJob");
             r.wallet.read(n.getCompound("Wallet")); r.wishes.read(n.getCompound("Wishes"));
             if(n.contains("MerchantPayDay")) r.merchantPayDay=n.getLong("MerchantPayDay");
@@ -237,11 +308,18 @@ final class VillageData extends SavedData {
                     default -> Math.min(current.item().getMaxStackSize(),current.count());
                 };
                 r.order = new Order(offerId,o.getUUID("Buyer"),o.getLong("Due"),currency,quoted,tender,quantity);
+                if(o.contains("MaternityTicks"))r.order.frozenTicks=Math.max(0,o.getLong("MaternityTicks"));
+                r.order.priced=o.getBoolean("Priced");
+                r.order.impact=o.getInt("Impact");r.order.priceDay=o.getLong("PriceDay");
                 r.order.purchaseHall = o.contains("PurchaseHall") ? o.getString("PurchaseHall") : r.hall;
                 if (o.contains("Parcel")) r.order.parcel = ItemStack.of(o.getCompound("Parcel"));
                 if (r.order.parcel.isEmpty()) data.working.add(r.id);
             }
             data.residents.put(r.id, r);
+            if(!r.hall.isEmpty() && n.contains("BedHead") && !n.getString("BedWorld").isEmpty()){
+                var address=new ResidentBeds.Address(n.getString("BedWorld"),BlockPos.of(n.getLong("BedHead")));
+                if(data.bedOwners.putIfAbsent(address,r.id)==null)r.bed=address;
+            }
         }
         CompoundTag purses=root.getCompound("OrderPurses");
         for(String buyer:purses.getAllKeys()) {
